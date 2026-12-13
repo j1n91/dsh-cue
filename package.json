@@ -1,7 +1,7 @@
 {
   "name": "dsh-cue",
-  "version": "0.1.0",
-  "description": "Native notifications for DeepSeek Harness sessions. Nothing is added to the interface.",
+  "version": "0.1.1",
+  "description": "DeepSeek Harness 原生 macOS 通知插件，无额外界面",
   "type": "module",
   "exports": {
     ".": "./index.js",
@@ -20,7 +20,7 @@
     "docs",
     "icon.svg",
     "README.md",
-    "README.zh-CN.md",
+    "README.en.md",
     "CHANGELOG.md",
     "LICENSE"
   ],

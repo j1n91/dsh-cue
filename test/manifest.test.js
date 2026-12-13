@@ -9,7 +9,7 @@ const manifest = JSON.parse(read('package.json'))
 
 test('manifest is publishable', () => {
   assert.equal(manifest.name, 'dsh-cue')
-  assert.equal(manifest.version, '0.1.0')
+  assert.equal(manifest.version, '0.1.1')
   assert.equal(manifest.private, undefined, 'a private package cannot be published')
   assert.equal(manifest.publishConfig?.access, 'public')
   assert.equal(manifest.license, 'MIT')
@@ -33,7 +33,7 @@ test('every export points at a plain packaged path', () => {
 
 test('the files whitelist covers runtime, docs, and nothing else', () => {
   const listed = manifest.files
-  for (const required of ['index.js', 'client.js', 'lib', 'cordis.patch.yml', 'locale/*.json', 'docs', 'icon.svg', 'README.md', 'README.zh-CN.md', 'CHANGELOG.md', 'LICENSE']) {
+  for (const required of ['index.js', 'client.js', 'lib', 'cordis.patch.yml', 'locale/*.json', 'docs', 'icon.svg', 'README.md', 'README.en.md', 'CHANGELOG.md', 'LICENSE']) {
     assert.equal(listed.includes(required), true, `files includes ${required}`)
   }
   for (const forbidden of ['test', 'test/', '.gitignore']) {
@@ -58,7 +58,7 @@ test('locale metadata names the capability, not the package', () => {
 })
 
 test('each locale points its detail document at the matching README', () => {
-  const expected = { en: 'README.md', zh: 'README.zh-CN.md' }
+  const expected = { en: 'README.en.md', zh: 'README.md' }
   for (const [language, detail] of Object.entries(expected)) {
     const meta = JSON.parse(read(`locale/${language}.json`)).meta
     assert.equal(meta.detail, detail, `${language} detail follows the interface language`)

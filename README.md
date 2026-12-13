@@ -1,83 +1,85 @@
 # dsh-cue
 
-Native notifications for DeepSeek Harness sessions. Nothing is added to the interface.
+DeepSeek Harness 的原生系统通知。会话告一段落时提醒一次，不新增任何界面。
 
-English · [简体中文](README.zh-CN.md)
+简体中文 · [English](README.en.md)
 
-## When it notifies
+## 什么时候提醒
 
-A notification is raised only when a session reaches a state that needs you.
+只有会话进入需要你处理的状态时，才会出现一条通知。
 
-| Session state | Title | Body |
+| 会话状态 | 标题 | 正文 |
 | --- | --- | --- |
-| A turn finishes | `<session> · Finished` | Plain-text excerpt of the last reply |
-| The output limit is hit | `<session> · Output limit` | The same excerpt |
-| A turn fails | `<session> · Failed` | The failure message |
-| An approval is waiting | `<session> · Approval needed` | Tool name |
-| A question is waiting | `<session> · Answer needed` | Question header |
-| A plan is waiting for review | `<session> · Plan review` | — |
+| 回合完成 | `<会话> · 已完成` | 最后一段回复的纯文本摘要 |
+| 输出达到上限 | `<会话> · 输出达上限` | 同一段摘要 |
+| 运行出错 | `<会话> · 出错` | 失败原因 |
+| 等待授权 | `<会话> · 等待确认` | 工具名 |
+| 等待回答 | `<会话> · 等待回答` | 问题标题 |
+| 方案待评审 | `<会话> · 方案待评审` | — |
 
-`<session>` is the session title. One notification exists per session: a new one closes the previous one first, and clicking it brings the window forward and opens that session.
+`<会话>` 是会话标题。每个会话同一时间只有一条通知：新出现的先收回旧的；点击通知会把窗口带到前台并打开那个会话。
 
-## Design
+## 设计
 
-- **Quiet while you are looking.** Nothing is raised while the window has focus.
-- **A grace window.** An approval or question answered within 1.2 seconds never appears.
-- **Exact withdrawal.** Returning to the window, or resolving a request, closes only that session's notification; other sessions are untouched.
-- **Plain text.** Code blocks, headings, links, and tags are removed (a link keeps its text and loses its URL), and whitespace is collapsed. A reply longer than 180 characters is cut at the last sentence, clause, or space boundary in its second half and ends with one `…`.
-- **One session, one notification.** A second alert replaces the first instead of stacking.
-- **No new surface.** No sidebar entry, badge, sound, icon override, history, or external service.
+- **你在看时不打扰。** 窗口在前台时不会发出通知。
+- **1.2 秒宽限。** 在这段时间内已被回答或处理的授权与提问，绝不出现。
+- **撤回精准。** 回到窗口、或某个请求被处理时，只收回那个会话的那一条；别的会话不动。
+- **纯文本。** 代码块、标题、链接与标签都会被移除（链接保留文字、去掉地址），空白折叠。超过 180 个字符的回复，在后半段最近的句末、分句或空格边界处截断，并以一个 `…` 结尾。
+- **一会话一条。** 下一条顶掉上一条，而不是叠起来。
+- **不加界面。** 没有侧边栏、角标、提示音、图标替换、历史记录或外部服务。
 
-## Not included
+## 不包含
 
-Notification history, unread counts, custom sounds, per-session rules, webhooks, and anything else that would need its own settings page.
+通知历史、未读计数、自定义提示音、按会话规则、Webhook，以及任何需要单独设置页的东西。
 
-## Install
+## 安装
 
-Requires DeepSeek Harness `0.3.x` desktop. Verified on `0.3.0-rc.1`.
+需要 DeepSeek Harness `0.3.x` 桌面端，已在 `0.3.0-rc.1` 实测。
 
-In **Plugins**, choose **Add plugin** and install `dsh-cue`, then switch the **Native notifications** row on.
+在 **Plugins** 里选择 **Add plugin**，安装 `dsh-cue`，然后打开 **原生通知** 这一行。
 
-From a terminal with the DSH CLI, install the package and select the bundle in Plugins:
+在有 DSH CLI 的终端里安装，再到 Plugins 里选中这个 bundle：
 
 ```sh
 dsh plugin --profile desktop add dsh-cue
 ```
 
-Other sources:
+其他来源：
 
 ```sh
-dsh plugin --profile desktop add github:j1n91/dsh-cue   # from GitHub
-dsh plugin --profile desktop add link:$PWD              # from a local checkout
+dsh plugin --profile desktop add github:j1n91/dsh-cue   # 从 GitHub 安装
+dsh plugin --profile desktop add link:$PWD              # 从本地 checkout 安装
 ```
 
-Update with `dsh plugin --profile desktop add dsh-cue@latest`. To remove it, switch the row off in Plugins and run `dsh plugin --profile desktop remove dsh-cue`.
+更新用 `dsh plugin --profile desktop add dsh-cue@latest`。卸载时先在 Plugins 里关掉这一行，再执行 `dsh plugin --profile desktop remove dsh-cue`。
 
-## Configuration
+## 配置
 
-Open **Plugins**, find the **Native notifications** row, and edit its four options in place. Changes apply immediately.
+打开 **Plugins**，找到 **原生通知** 这一行，直接修改四项，改完立即生效。
 
-| Option | Default | Effect |
+| 选项 | 默认 | 说明 |
 | --- | --- | --- |
-| Stay quiet while focused | On | Skip notifications while the window is in front |
-| Approval and question delay (ms) | `1200` | Wait this long before notifying; requests handled inside it never appear |
-| Notify for subagent sessions | Off | Subagent work is usually short background work |
-| Include a reply excerpt | On | Attach the plain-text excerpt of the last reply |
+| 窗口聚焦时保持安静 | 开 | 窗口在前台时跳过通知 |
+| 授权与提问的延迟（毫秒） | `1200` | 等这么久仍未处理才提醒；期间已处理的不再出现 |
+| 也通知子代理会话 | 关 | 子代理通常是短暂的后台工作 |
+| 附带回复摘要 | 开 | 正文附带最后一段回复的纯文本摘要 |
 
-The interface follows the app language: English or Chinese.
+界面跟随应用语言：中文或英文。
 
-## Permissions and limitations
+## 权限与限制
 
-- macOS asks for notification permission the first time the app posts one. A notification sent before you answer is dropped, so the very first alert can be missing. Check **System Settings → Notifications → DeepSeek Harness**.
-- Sound, banner style, Notification Center, and Focus are decided by macOS. The plugin sets neither sound nor icon.
-- The window must be open; background or minimized is fine. No notifications arrive while the app is closed.
-- There is no backfill: work already running when the page opens is not announced. Turns that start afterwards are.
-- Subagent sessions are silent unless the option above is on.
-- If a session is waiting on several requests at once, the app exposes one, so it raises one notification.
-- Verified on macOS with DeepSeek Harness `0.3.0-rc.1`. Other desktop platforms are untested.
+- macOS 首次发出通知时会询问权限。在授权前发出的那一条会被系统丢弃，因此第一条提醒可能收不到。可在 **系统设置 → 通知 → DeepSeek Harness** 检查。
+- 声音、横幅样式、通知中心与专注模式由 macOS 决定；插件不设置声音，也不替换图标。
+- 窗口需要开着；放在后台或最小化都可以。应用关闭时不会收到通知。
+- 不回补历史：页面打开时已经在跑的任务不会提醒，之后开始的回合才会。
+- 子代理会话默认静默，除非打开上面的选项。
+- 同一个会话同时等待多个请求时，应用只对外暴露一个，因此只会提醒一条。
+- 仅在 macOS + DeepSeek Harness `0.3.0-rc.1` 实测；其他桌面平台未验证。
 
-First check: start a task in a session, switch to another app, and wait for the turn to end.
+第一次验证：让一个会话跑一个几秒的任务，跑起来后切到别的应用，等它结束。
 
-## License
+架构说明见 [docs/architecture.md](docs/architecture.md)（英文）。
+
+## 许可
 
 MIT
