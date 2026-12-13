@@ -1,0 +1,6 @@
+# dsh-cue — native macOS notifications, and nothing else.
+# One Host row: a log-derived projection unit that classifies each finished turn and
+# prepares its plain-text excerpt. The Client half lives in client.js (dsh.client).
+- insert:
+    - id: dsh-cue
+      name: dsh-cue

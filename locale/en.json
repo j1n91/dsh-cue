@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Native notifications",
+    "description": "System notifications when a turn finishes, hits the output limit, fails, or waits for an approval, question or plan review. Adds nothing to the interface; sound and appearance follow macOS.",
+    "detail": "README.md"
+  }
+}
