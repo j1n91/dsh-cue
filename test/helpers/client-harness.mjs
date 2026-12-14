@@ -4,8 +4,9 @@
  * The Client half is a browser classic script that registers a factory on
  * `window.__ModuleLoader__`, so tests supply a fake loader, React-free context services,
  * virtual timers, and a fake `Notification`. No bundler, DOM, React, or dependency is
- * involved. The optional row form is installed through `ctx.inject` and needs React, so
- * these tests cover the notification path only; the form is verified in the running app.
+ * involved. The optional row form is installed through `ctx.inject` and needs React: pass
+ * `options.react` to activate it, and the registered component is exposed as
+ * `harness.rowConfig`. Without it the notification path is exercised alone.
  */
 
 import fs from 'node:fs'
@@ -22,6 +23,8 @@ const MAX_TIMER_STEPS = 1000
  * @param {boolean} options.focus - whether the window reports focus at start.
  * @param {string} options.locale - the interface language id, such as `en` or `zh-CN`.
  * @param {number} options.graceMs - the configured grace window.
+ * @param {{ createElement: Function, useSyncExternalStore: Function }} options.react - a React
+ *   stub; when present the row form is installed and its component is exposed.
  * @returns the harness.
  */
 export function createHarness(options = {}) {
@@ -40,6 +43,8 @@ export function createHarness(options = {}) {
     resetListeners: [],
     opened: [],
     released: [],
+    localeListeners: [],
+    registered: [],
   }
   const notifications = []
 
@@ -74,7 +79,12 @@ export function createHarness(options = {}) {
 
   const localeService = {
     getLocale: () => ({ active: state.locale }),
-    subscribe: () => () => {},
+    subscribe(listener) {
+      state.localeListeners.push(listener)
+      return () => {
+        state.localeListeners = state.localeListeners.filter((entry) => entry !== listener)
+      }
+    },
   }
 
   const sessions = {
@@ -107,11 +117,35 @@ export function createHarness(options = {}) {
       ctx.effects.push(typeof dispose === 'function' ? dispose : () => {})
       return dispose
     },
-    inject() {
-      // The row form requires React; these tests never activate it.
+    inject(_deps, setup) {
+      // The row form requires React; without a stub these tests never activate it.
+      if (options.react === undefined) return
+      const scope = {
+        locale: localeService,
+        slots: {
+          inject(_name, register) {
+            return register()
+          },
+          register(definition, component) {
+            state.registered.push({ definition, component })
+            return () => {
+              state.registered = state.registered.filter((entry) => entry.component !== component)
+            }
+          },
+        },
+        effect(fn) {
+          const dispose = fn()
+          ctx.effects.push(typeof dispose === 'function' ? dispose : () => {})
+          return dispose
+        },
+      }
+      setup(scope)
     },
     on(_name, listener) {
       state.resetListeners.push(listener)
+      return () => {
+        state.resetListeners = state.resetListeners.filter((entry) => entry !== listener)
+      }
     },
     get(name) {
       return name === 'locale' ? localeService : undefined
@@ -160,8 +194,9 @@ export function createHarness(options = {}) {
   })
   vm.runInContext(fs.readFileSync(CLIENT_SOURCE, 'utf8'), context, { filename: CLIENT_SOURCE.pathname })
 
-  const module = loaded.factory(() => {
-    throw new Error('the row form is out of scope for these tests')
+  const module = loaded.factory((name) => {
+    if (name === 'react' && options.react !== undefined) return options.react
+    throw new Error(`the row form is out of scope for these tests: ${name}`)
   })
   module.apply(ctx, {
     silentWhenFocused: options.silentWhenFocused ?? true,
@@ -186,6 +221,21 @@ export function createHarness(options = {}) {
     /** Virtual timers still outstanding. */
     get pendingTimers() {
       return state.timers.filter((timer) => !timer.dead).length
+    },
+
+    /** Connection-reset listeners still bound. */
+    get resetListeners() {
+      return state.resetListeners.length
+    },
+
+    /** The row-configuration component, when a React stub installed it. */
+    get rowConfig() {
+      return state.registered[0]?.component
+    },
+
+    /** The slot definition the row form was registered under. */
+    get rowRegistration() {
+      return state.registered[0]?.definition
     },
 
     /** Register one Session row, optionally as the one in view. */
@@ -223,6 +273,7 @@ export function createHarness(options = {}) {
     /** Switch the interface language seen by the plugin. */
     setLocale(locale) {
       state.locale = locale
+      for (const listener of [...state.localeListeners]) listener()
     },
 
     /** Simulate the window losing or gaining focus. */

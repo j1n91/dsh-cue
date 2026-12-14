@@ -3,6 +3,9 @@ import test from 'node:test'
 
 import { createHarness } from './helpers/client-harness.mjs'
 
+/** The settle window `client.js` waits before releasing a stopped session's reference. */
+const SETTLE_MS = 400
+
 /** Observe one Session as idle, then as running: a watching interval this page started. */
 function watch(harness, id = 's1') {
   harness.publishStatus([[id, { running: false }]])
@@ -13,7 +16,7 @@ function watch(harness, id = 's1') {
 function finish(harness, id = 's1', value = { turn: 1, kind: 'completed', body: 'All tests pass.', notify: true }) {
   harness.publishCue(id, { turn: value.turn - 1, kind: 'stopped', body: '', notify: false })
   harness.publishCue(id, value)
-  harness.advance(100)
+  harness.advance(SETTLE_MS)
 }
 
 test('silence follows whether the window has focus', () => {
@@ -177,7 +180,7 @@ test('work that ended before the page watched is not announced', () => {
   harness.addRow('s1', 'Fix the build')
   harness.publishStatus([['s1', { running: true }]])
   harness.publishCue('s1', { turn: 7, kind: 'completed', body: 'Old turn.', notify: true })
-  harness.advance(100)
+  harness.advance(SETTLE_MS)
   assert.equal(harness.notifications.length, 0)
 })
 
@@ -188,12 +191,12 @@ test('later turns in the same running interval are still announced', () => {
 
   harness.publishCue('s1', { turn: 3, kind: 'stopped', body: '', notify: false })
   harness.publishCue('s1', { turn: 3, kind: 'completed', body: 'In-flight turn.', notify: true })
-  harness.advance(100)
+  harness.advance(SETTLE_MS)
   assert.equal(harness.notifications.length, 0, 'the turn already running when watching began is excused')
 
   harness.publishCue('s1', { turn: 4, kind: 'stopped', body: '', notify: false })
   harness.publishCue('s1', { turn: 4, kind: 'completed', body: 'Next turn.', notify: true })
-  harness.advance(100)
+  harness.advance(SETTLE_MS)
   assert.equal(harness.notifications.length, 1)
   assert.equal(harness.notifications[0].options.body, 'Next turn.')
 })
@@ -203,18 +206,18 @@ test('a new connection generation re-baselines instead of replaying history', ()
   harness.addRow('s1', 'Fix the build')
   watch(harness)
   harness.publishCue('s1', { turn: 4, kind: 'completed', body: 'Old turn.', notify: true })
-  harness.advance(100)
+  harness.advance(SETTLE_MS)
   assert.equal(harness.notifications.length, 0, 'the baseline turn is not announced')
 
   harness.resetConnection()
-  harness.advance(100)
+  harness.advance(SETTLE_MS)
   assert.equal(harness.notifications.length, 0)
 
   harness.publishStatus([['s1', { running: false }]])
-  harness.advance(40)
+  harness.advance(SETTLE_MS)
   harness.publishStatus([['s1', { running: true }]])
   harness.publishCue('s1', { turn: 5, kind: 'completed', body: 'Next turn.', notify: true })
-  harness.advance(100)
+  harness.advance(SETTLE_MS)
   assert.equal(harness.notifications.length, 1, 'a turn that starts after the reset is announced')
 })
 
@@ -235,15 +238,15 @@ test('a mid-turn takeover excuses the in-flight turn behind a terminal baseline'
   // The projection still shows the previous turn, so the baseline is terminal while
   // turn 4 is already running: that in-flight turn must stay excused.
   harness.publishCue('s1', { turn: 3, kind: 'completed', body: 'Previous turn.', notify: true })
-  harness.advance(100)
+  harness.advance(SETTLE_MS)
   assert.equal(harness.notifications.length, 0, 'the baseline turn is history')
 
   harness.publishCue('s1', { turn: 4, kind: 'completed', body: 'In-flight turn.', notify: true })
-  harness.advance(100)
+  harness.advance(SETTLE_MS)
   assert.equal(harness.notifications.length, 0, 'the turn already running when watching began is excused')
 
   harness.publishCue('s1', { turn: 5, kind: 'completed', body: 'Next turn.', notify: true })
-  harness.advance(100)
+  harness.advance(SETTLE_MS)
   assert.equal(harness.notifications.length, 1, 'a turn that starts while watching is announced')
 })
 
@@ -255,7 +258,9 @@ test('repeated reconciles keep one settle timer per watching interval', () => {
   assert.equal(harness.pendingTimers, 1)
   harness.publishStatus([['s1', { running: false }]])
   assert.equal(harness.pendingTimers, 1, 'a repeated reconcile must not stack another settle timer')
-  harness.advance(100)
+  harness.advance(SETTLE_MS - 1)
+  assert.equal(harness.released.filter((id) => id === 's1').length, 0, 'the reference outlives the window')
+  harness.advance(1)
   assert.equal(harness.released.filter((id) => id === 's1').length, 1)
 })
 
@@ -268,11 +273,11 @@ test('a restart inside the settle window keeps the reference', () => {
 
   harness.publishStatus([['s1', { running: true }]])
   assert.equal(harness.pendingTimers, 0, 'running again cancels the pending release')
-  harness.advance(100)
+  harness.advance(SETTLE_MS)
   assert.equal(harness.released.filter((id) => id === 's1').length, 0)
 
   harness.publishStatus([['s1', { running: false }]])
-  harness.advance(100)
+  harness.advance(SETTLE_MS)
   assert.equal(harness.released.filter((id) => id === 's1').length, 1)
 })
 
@@ -285,7 +290,7 @@ test('a connection reset cancels the settle window it replaced', () => {
 
   harness.resetConnection()
   assert.equal(harness.pendingTimers, 0)
-  harness.advance(100)
+  harness.advance(SETTLE_MS)
   assert.equal(harness.released.filter((id) => id === 's1').length, 1, 'the reference is released exactly once')
 })
 
@@ -298,8 +303,35 @@ test('dispose cancels a pending settle window', () => {
 
   harness.dispose()
   assert.equal(harness.pendingTimers, 0)
-  harness.advance(100)
+  harness.advance(SETTLE_MS)
   assert.equal(harness.released.filter((id) => id === 's1').length, 1)
+})
+
+test('a closing frame that lands inside the settle window is still announced', () => {
+  const harness = createHarness({ focus: false })
+  harness.addRow('s1', 'Fix the build')
+  watch(harness)
+  harness.publishCue('s1', { turn: 0, kind: 'stopped', body: '', notify: false })
+  harness.publishStatus([['s1', { running: false }]])
+
+  // A background window or IPC jitter can deliver the last frame well after `running: false`.
+  harness.advance(SETTLE_MS - 1)
+  harness.publishCue('s1', { turn: 1, kind: 'completed', body: 'All tests pass.', notify: true })
+  assert.equal(harness.notifications.length, 1, 'the late frame is still read')
+  assert.equal(harness.notifications[0].options.body, 'All tests pass.')
+
+  harness.advance(1)
+  assert.equal(harness.released.filter((id) => id === 's1').length, 1, 'the reference is released when the window ends')
+  harness.dispose()
+})
+
+test('dispose unbinds the connection reset listener', () => {
+  const harness = createHarness({ focus: false })
+  harness.addRow('s1', 'Fix the build')
+  assert.equal(harness.resetListeners, 1)
+  harness.dispose()
+  assert.equal(harness.resetListeners, 0, 'the reset listener is unbound on disposal')
+  assert.doesNotThrow(() => harness.resetConnection())
 })
 
 test('the grace window is clamped to the documented range', () => {

@@ -4,6 +4,29 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.2] - 2026-12-14
+
+### 修复
+
+- 结束回合的 settle 窗口由 40 ms 放宽至 400 ms，降低后台窗口或 IPC 抖动下最后一条
+  `dshCue` 投影帧晚到导致的漏报风险。
+- 收紧纯文本清洗的 HTML 标签正则，`当 x < 10 且 y > 20 时` 这类比较表达不再被误删。
+- 中文摘要截断边界补充 `！` 与 `？`。
+- 行内配置表单加固：`form.state` 缺失时不再抛异常；卸载时解绑 `connection/reset` 监听。
+
+### 测试与工程化
+
+- 新增零依赖的 `index.js` 单测（`node:module` loader hook 桩掉两个可选 peer）与行内配置
+  表单单测，测试共 75 项。
+- `manifest` 测试新增版本号 semver 校验，以及版本号与 `CHANGELOG.md` 的一致性校验。
+- 新增 GitHub Actions CI 工作流：`push` 与 `pull_request` 时在 Node 22 上执行 `npm run check`。
+
+### 文档
+
+- 重构中英文 README，并加入原生通知与行内配置的预览图。
+- 补充 macOS 锁屏与通知中心预览的隐私提示。
+- 同步更新 `docs/architecture.md`。
+
 ## [0.1.1] - 2026-12-13
 
 仅调整文档与元数据，无运行时代码变更。
@@ -34,5 +57,6 @@
 
 - 无打包器、无运行时依赖：Host 只用 Harness 自带的包，Client 是单个手写模块。
 
+[0.1.2]: https://github.com/j1n91/dsh-cue/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/j1n91/dsh-cue/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/j1n91/dsh-cue/releases/tag/v0.1.0

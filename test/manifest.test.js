@@ -7,9 +7,12 @@ const read = (name) => fs.readFileSync(new URL(name, root), 'utf8')
 const exists = (name) => fs.existsSync(new URL(name, root))
 const manifest = JSON.parse(read('package.json'))
 
+/** A released version: `major.minor.patch` with optional pre-release and build metadata. */
+const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
+
 test('manifest is publishable', () => {
   assert.equal(manifest.name, 'dsh-cue')
-  assert.equal(manifest.version, '0.1.1')
+  assert.match(manifest.version, SEMVER, 'the version is a legal semver string')
   assert.equal(manifest.private, undefined, 'a private package cannot be published')
   assert.equal(manifest.publishConfig?.access, 'public')
   assert.equal(manifest.license, 'MIT')
@@ -21,6 +24,16 @@ test('manifest is publishable', () => {
   assert.notEqual(manifest.engines.dsh, '')
   assert.equal(Array.isArray(manifest.keywords) && manifest.keywords.length > 0, true)
   assert.equal(manifest.keywords.length <= 10, true, 'keywords stay a short list, not a wall')
+})
+
+test('the changelog documents the version the manifest ships', () => {
+  const heading = `## [${manifest.version}]`
+  const lines = read('CHANGELOG.md').split('\n')
+  assert.equal(
+    lines.some((line) => line.startsWith(heading)),
+    true,
+    `CHANGELOG.md contains ${heading}`,
+  )
 })
 
 test('every export points at a plain packaged path', () => {

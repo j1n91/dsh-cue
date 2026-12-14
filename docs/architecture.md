@@ -1,6 +1,6 @@
 # Architecture
 
-Current for dsh-cue `0.1.0`, verified against DeepSeek Harness `0.3.0-rc.1` on macOS.
+Current for dsh-cue `0.1.x`, verified against DeepSeek Harness `0.3.0-rc.1` on macOS.
 
 The README describes what the plugin does and how to use it. This document records why it
 is built this way: the behaviour measured on a real installation, the decisions those
@@ -22,7 +22,7 @@ delivery.
 | Pending interaction | A request the app is waiting on in a session: an approval, a question, or a plan review. The app exposes at most one per session. |
 | Grace window | The delay a pending interaction must outlive before it notifies, so anything handled inside it never appears. |
 | Watching interval | The time a page holds a live reference to one running session and reads its cue projection. |
-| Settle window | The 40 ms after a session stops running during which its last projection frame may still land. |
+| Settle window | The 400 ms after a session stops running during which its last projection frame may still land. |
 
 ## Measured facts
 
@@ -149,14 +149,17 @@ back to the documented default rather than to `undefined`.
 must be released, but not before the closing turn's frame lands.
 
 **Decision.** Watch a session from the moment it is seen running until it stops, then
-release after a 40 ms settle window; a turn that starts inside those 40 ms keeps the
-reference. The entry carries one settle timer, cancelled when the session runs again, when
-the entry is released, and on reset or disposal. When watching begins mid-turn, exactly
-one terminal turn — the one already in flight — is excused; later turns in the same
-running interval are announced.
+release after a 400 ms settle window; a turn that starts inside those 400 ms keeps the
+reference. The window is deliberately generous: a background window or IPC jitter can
+deliver the last `dshCue` projection frame well after `running: false`, and a frame that
+lands after the window would be missed. The entry carries one settle timer, cancelled when
+the session runs again, when the entry is released, and on reset or disposal. When watching
+begins mid-turn, exactly one terminal turn — the one already in flight — is excused; later
+turns in the same running interval are announced.
 
 **Consequences.** No backfill when a page opens, no missed announcement for the turn that
-follows. References never outlive the running interval by more than 40 ms.
+follows. References never outlive the running interval by more than 400 ms, which costs one
+retained reference per session that just stopped.
 
 ### D10 — Copy lives beside its realm
 
@@ -170,6 +173,23 @@ the locale snapshot (`zh`, `zh-CN`, and `zh-Hans` all resolve to Chinese).
 
 **Consequences.** A wording change touches the place that renders it. There is no shared
 message catalogue, and none is worth inventing for eight strings.
+
+### D11 — The two schema packages stay optional peers
+
+**Context.** `index.js` imports `@deepseek-ai/schemastery` and `zod` to declare `Config`
+and the projection schemas. The DSH Host provides both at runtime, so the package ships
+neither and has no `node_modules` tree. npm 7 and later install peer dependencies
+automatically, which would place a second copy of each package beside the Host's own; the
+plugin's source could then resolve to the wrong instance, or fail to resolve at all.
+
+**Decision.** Keep both entries in `peerDependencies`, so the range the plugin was written
+against stays visible, and mark them `peerDependenciesMeta.optional: true`, so npm never
+installs them on the plugin's behalf. Module resolution is left to the Host.
+
+**Consequences.** The Host half cannot be imported in a bare Node process.
+`test/index.test.js` loads the real `index.js` through a `node:module` loader hook that
+answers those two specifiers with chainable stubs, so the registration is still covered
+without installing anything.
 
 ## Breakage points
 
@@ -194,22 +214,25 @@ npm run test    # the suite alone
 
 The suite uses `node:test` only. `lib/` is imported directly by `test/text.test.js` and
 `test/turn.test.js`; the real `client.js` runs inside a `node:vm` sandbox built from fake
-context services, a fake `Notification`, and virtual timers (`test/helpers/client-harness.mjs`).
+context services, a fake `Notification`, and virtual timers (`test/helpers/client-harness.mjs`),
+and its row form is driven with a minimal React stub by `test/row-config.test.js`. The real
+`index.js` is imported by `test/index.test.js`, with the two optional peers stubbed by a
+`node:module` loader hook.
 `test/manifest.test.js` guards the packaging rules that a future edit could quietly break:
 publishable metadata, a `files` whitelist that ships runtime and docs only, human-readable
 locale titles, a self-contained icon, and a bundle manifest that declares no platform gate,
 no compatibility map, and no `dsh.client.inject`.
 
 Still verified by hand, because only a running app can answer them: the rendered icon in
-light and dark themes, the system banner and its permission prompt, the inline form's layout
-and language switching, and the click that brings the window forward.
+light and dark themes, the system banner and its permission prompt, the inline form's
+rendered layout, and the click that brings the window forward.
 
 ## Deliberate omissions
 
 - `dsh.bundle.platforms`: would refuse installation on every host that was not verified.
 - `dsh.compatibility`: no longer read by the Harness.
-- A separate `docs/DETAIL.md` and a preview image: each locale points `meta.detail` at its own
-  README, so the detail page follows the interface language without a second copy of the text.
+- A separate `docs/DETAIL.md`: each locale points `meta.detail` at its own README, so the
+  detail page follows the interface language without a second copy of the text.
 - A native helper, `osascript`, or a server-side delivery path: all of them lose the app's
   notification identity or need a second permission grant.
 - Any settings page beyond the row's four fields.

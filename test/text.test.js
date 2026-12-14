@@ -23,6 +23,19 @@ test('drops an unterminated fence left by a truncated reply', () => {
   assert.equal(plainText('```js\nconst a = 1'), '')
 })
 
+test('keeps comparison expressions that only look like tags', () => {
+  assert.equal(plainText('当 x < 10 且 y > 20 时'), '当 x < 10 且 y > 20 时')
+  assert.equal(plainText('use a < b and c > d'), 'use a < b and c > d')
+  assert.equal(plainText('2 < 3 > 1'), '2 < 3 > 1')
+  assert.equal(plainText('I <3 plain text'), 'I <3 plain text')
+})
+
+test('still removes real HTML tags', () => {
+  assert.equal(plainText('<b>hi</b> and <span class="x">there</span>'), 'hi and there')
+  assert.equal(plainText('<br/>line<br>'), 'line')
+  assert.equal(plainText('<a href="https://example.com">link</a>'), 'link')
+})
+
 test('keeps text at or under the limit unchanged', () => {
   const atLimit = '字'.repeat(EXCERPT_LIMIT)
   assert.equal(excerpt(atLimit), atLimit)
@@ -64,4 +77,15 @@ test('never leaves punctuation as the whole kept excerpt', () => {
   const cut = excerpt(punctuation)
   assert.equal(cut.length > 1, true)
   assert.equal(cut.endsWith('…'), true)
+})
+
+test('cuts Chinese text at an exclamation or question mark', () => {
+  for (const mark of ['！', '？']) {
+    const sentence = `这是一段说明${mark}`
+    const cut = excerpt(sentence.repeat(40))
+    assert.equal(cut.endsWith('…'), true, `${mark} cut still ends with one ellipsis`)
+    assert.equal(cut.slice(0, -1).endsWith(mark), true, `${mark} keeps its own sentence end`)
+    assert.equal(cut.slice(0, -1).endsWith(sentence), true, `${mark} cut keeps only whole sentences`)
+    assert.equal([...cut].length <= EXCERPT_LIMIT + 1, true)
+  }
 })

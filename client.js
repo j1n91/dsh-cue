@@ -25,8 +25,12 @@ window.__ModuleLoader__.load({
     const CUE = 'dshCue'
     /** Pending-interaction kinds this plugin may hold a notification for. */
     const PENDING = ['approval', 'question']
-    /** How long a closing turn's projection frame may take to land before the reference is released. */
-    const SETTLE_MS = 40
+    /**
+     * How long a closing turn's projection frame may take to land before the reference is
+     * released. A background window or IPC jitter can deliver the last `dshCue` frame well
+     * after `running: false`, so the window is generous rather than tight.
+     */
+    const SETTLE_MS = 400
     /** The Plugins page's row-configuration key: `<package>#<row id>`. */
     const ROW_KEY = 'dsh-cue#dsh-cue'
 
@@ -152,7 +156,7 @@ window.__ModuleLoader__.load({
         const form = props?.form
         if (props?.view !== 'page' || form === undefined || form === null) return null
         const state = form.state
-        if (state.status !== 'ready' || state.value === undefined || state.value === null) return null
+        if (state?.status !== 'ready' || state.value === undefined || state.value === null) return null
         const values = state.value
         const writable = state.writable !== false
 
@@ -551,7 +555,7 @@ window.__ModuleLoader__.load({
           window.addEventListener('focus', withdrawViewed)
           // A new connection generation invalidates every held reference; decide again from
           // the fresh baselines instead of reading dead projections.
-          ctx.on('connection/reset', () => {
+          const offReset = ctx.on('connection/reset', () => {
             for (const id of [...cues.keys()]) stopWatching(id, 0)
             running.clear()
             reconcile()
@@ -560,6 +564,7 @@ window.__ModuleLoader__.load({
           reconcile()
           return () => {
             stopped = true
+            if (typeof offReset === 'function') offReset()
             unsubscribeStatus()
             unsubscribeList()
             window.removeEventListener('focus', withdrawViewed)
