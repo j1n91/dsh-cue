@@ -35,14 +35,11 @@ export function createHarness(options = {}) {
     timers: [],
     byId: {},
     status: new Map(),
-    cues: new Map(),
-    faces: new Map(),
     statusListeners: [],
     listListeners: [],
     windowListeners: {},
     resetListeners: [],
     opened: [],
-    released: [],
     localeListeners: [],
     registered: [],
   }
@@ -89,26 +86,15 @@ export function createHarness(options = {}) {
 
   const sessions = {
     list: listStore,
-    retain(id) {
-      const face = {
-        listeners: [],
-        getSnapshot: () => state.cues.get(id) ?? null,
-        subscribe(listener) {
-          this.listeners.push(listener)
-          return () => {
-            this.listeners = this.listeners.filter((entry) => entry !== listener)
-          }
-        },
-      }
-      state.faces.set(id, face)
-      return {
-        binding: { session: { projections: { faceOf: () => face } } },
-        release() {
-          state.released.push(id)
-        },
-      }
-    },
   }
+
+  const uiWorkspace = options.uiWorkspace === false
+    ? undefined
+    : {
+        openSession(id) {
+          state.opened.push(id)
+        },
+      }
 
   const ctx = {
     effects: [],
@@ -148,15 +134,12 @@ export function createHarness(options = {}) {
       }
     },
     get(name) {
-      return name === 'locale' ? localeService : undefined
+      if (name === 'locale') return localeService
+      if (name === 'uiWorkspace') return uiWorkspace
+      return undefined
     },
     uiSession: { sessionStatus: statusStore },
     sessions,
-    uiWorkspace: {
-      openSession(id) {
-        state.opened.push(id)
-      },
-    },
   }
 
   let loaded
@@ -213,11 +196,6 @@ export function createHarness(options = {}) {
     notifications,
     opened: state.opened,
 
-    /** Sessions whose reference was released so far. */
-    get released() {
-      return state.released
-    },
-
     /** Virtual timers still outstanding. */
     get pendingTimers() {
       return state.timers.filter((timer) => !timer.dead).length
@@ -238,9 +216,16 @@ export function createHarness(options = {}) {
       return state.registered[0]?.definition
     },
 
-    /** Register one Session row, optionally as the one in view. */
-    addRow(id, title = id, mainView = 0) {
-      state.byId[id] = { id, displayTitle: title, retainedBy: { mainView } }
+    /** Register one Session row, optionally as the one in view or a subagent. */
+    addRow(id, title = id, mainView = 0, origin) {
+      const existing = state.byId[id]
+      state.byId[id] = {
+        ...existing,
+        id,
+        displayTitle: title,
+        retainedBy: { mainView },
+        ...(origin === undefined ? {} : { origin }),
+      }
     },
 
     /** Bring one Session into view, as opening it does. */
@@ -262,12 +247,16 @@ export function createHarness(options = {}) {
       notifyStatus()
     },
 
-    /** Publish one retained Session's cue projection value. */
+    /** Publish one Session's cue projection value through the Session list snapshot. */
     publishCue(id, value) {
-      state.cues.set(id, value)
-      const face = state.faces.get(id)
-      if (face === undefined) return
-      for (const listener of [...face.listeners]) listener()
+      const row = state.byId[id] ?? {
+        id,
+        displayTitle: id,
+        retainedBy: { mainView: 0 },
+      }
+      row.projectionValues = { ...row.projectionValues, dshCue: value }
+      state.byId[id] = row
+      for (const listener of [...state.listListeners]) listener()
     },
 
     /** Switch the interface language seen by the plugin. */

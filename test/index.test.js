@@ -105,28 +105,19 @@ function liveConfig(initial = {}) {
 }
 
 /** Apply the plugin against a fake context and capture what it registers. */
-function applyPlugin(initial) {
+async function applyPlugin(initial) {
   const { live, reads, config } = liveConfig(initial)
   const registrations = []
-  const effects = []
-  let disposed = 0
   const ctx = {
     sessionProjections: {
       register(definition) {
         registrations.push(definition)
-        return () => {
-          disposed += 1
-        }
+        return Promise.resolve({ dispose: async () => {} })
       },
     },
-    effect(fn, label) {
-      const dispose = fn()
-      effects.push({ label, dispose })
-      return dispose
-    },
   }
-  plugin.apply(ctx, config)
-  return { live, reads, registrations, effects, disposed: () => disposed }
+  await plugin.apply(ctx, config)
+  return { live, reads, registrations }
 }
 
 const message = (text) => ({ content: [{ type: 'text', text }] })
@@ -149,23 +140,21 @@ test('exports the schema, the injection list, and the entry point', () => {
   }
 })
 
-test('apply registers one cue projection unit that stays out of summary rows', () => {
-  const { registrations, effects } = applyPlugin()
+test('apply registers one cue projection unit that stays out of summary rows', async () => {
+  const { registrations } = await applyPlugin()
   assert.equal(registrations.length, 1)
   const unit = registrations[0]
   assert.equal(unit.key, 'dshCue')
-  assert.equal(unit.stateVersion, 1)
+  assert.equal(unit.stateVersion, 2)
   assert.equal(unit.wire.summary, false)
   assert.notEqual(unit.wire.viewSchema, undefined)
   assert.equal(typeof unit.init, 'function')
   assert.equal(typeof unit.apply, 'function')
   assert.equal(typeof unit.wire.view, 'function')
-  assert.equal(effects.length, 1)
-  assert.equal(effects[0].label, 'dsh-cue: cue projection')
 })
 
-test('init and apply fold a session through the registered unit', () => {
-  const { registrations } = applyPlugin()
+test('init and apply fold a session through the registered unit', async () => {
+  const { registrations } = await applyPlugin()
   const unit = registrations[0]
 
   const initial = unit.init({ origin: 'subagent' })
@@ -177,11 +166,11 @@ test('init and apply fold a session through the registered unit', () => {
   const state = finishedTurn(unit)
   assert.equal(state.turn, 2)
   assert.equal(state.kind, 'completed')
-  assert.equal(state.turnText, 'All tests pass.')
+  assert.equal(state.summary, 'All tests pass.')
 })
 
-test('the wire view follows the live notifySubagents and includeSummary values', () => {
-  const { live, reads, registrations } = applyPlugin()
+test('the wire view follows the live notifySubagents and includeSummary values', async () => {
+  const { live, reads, registrations } = await applyPlugin()
   const unit = registrations[0]
   const state = finishedTurn(unit)
 
@@ -201,19 +190,30 @@ test('the wire view follows the live notifySubagents and includeSummary values',
   assert.deepEqual(unit.wire.view(subagent), { turn: 2, notify: true, kind: 'completed', body: 'All tests pass.' })
 })
 
-test('a view with no turn to announce stays silent', () => {
-  const { registrations } = applyPlugin()
+test('a view with no turn to announce stays silent', async () => {
+  const { registrations } = await applyPlugin()
   const unit = registrations[0]
   assert.deepEqual(unit.wire.view(unit.init({ origin: 'main' })), { turn: -1, notify: false, kind: 'stopped', body: '' })
 })
 
-test('the effect adopts the disposer register hands back', () => {
-  const { registrations, effects, disposed } = applyPlugin()
-  assert.equal(effects.length, 1)
-  assert.equal(typeof effects[0].dispose, 'function', 'the composing effect returns a disposer')
-  assert.equal(disposed(), 0)
-
-  effects[0].dispose()
-  assert.equal(disposed(), 1, 'unloading the row disposes the registered unit exactly once')
-  assert.equal(registrations.length, 1)
+test('apply waits for the projection registration', async () => {
+  let release
+  const gate = new Promise((resolve) => { release = resolve })
+  let registered = 0
+  const ctx = {
+    sessionProjections: {
+      register() {
+        registered += 1
+        return gate.then(() => ({ dispose: async () => {} }))
+      },
+    },
+  }
+  let settled = false
+  const applying = plugin.apply(ctx, liveConfig().config).then(() => { settled = true })
+  await Promise.resolve()
+  assert.equal(registered, 1)
+  assert.equal(settled, false, 'apply waits for registration')
+  release()
+  await applying
+  assert.equal(settled, true)
 })

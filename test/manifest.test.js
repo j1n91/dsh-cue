@@ -66,12 +66,13 @@ test('locale metadata names the capability, not the package', () => {
     assert.equal(typeof meta.description, 'string')
     assert.equal(meta.description.length >= 40, true, `${language} description states the capability`)
     assert.match(meta.description, language === 'zh' ? /界面/ : /interface/i, `${language} description states the boundary`)
+    assert.match(meta.description, /1\.2/, `${language} description states the grace window`)
     assert.match(meta.description, /macOS/i)
   }
 })
 
-test('each locale points its detail document at the matching README', () => {
-  const expected = { en: 'README.en.md', zh: 'README.md' }
+test('each locale points at its own one-image detail document', () => {
+  const expected = { en: 'docs/DETAIL.en.md', zh: 'docs/DETAIL.md' }
   for (const [language, detail] of Object.entries(expected)) {
     const meta = JSON.parse(read(`locale/${language}.json`)).meta
     assert.equal(meta.detail, detail, `${language} detail follows the interface language`)
@@ -84,7 +85,16 @@ test('each locale points its detail document at the matching README', () => {
     )
     assert.match(detail, /\.(?:md|markdown)$/i)
     assert.equal(exists(detail), true, `${detail} ships with the locale that names it`)
-    assert.match(read(detail), /^# dsh-cue/, `${detail} starts with the package heading`)
+    const lines = read(detail).split('\n').filter((line) => line.trim() !== '')
+    assert.equal(lines.length, 1, `${detail} contains only its image`)
+    const image = /^!\[[^\]]+\]\(([^)]+)\)$/.exec(lines[0])
+    assert.notEqual(image, null, `${detail} is one Markdown image`)
+    assert.equal(image[1].includes('://'), false, `${detail} uses a packaged image`)
+    assert.equal(
+      fs.existsSync(new URL(image[1], new URL(detail, root))),
+      true,
+      `${detail} -> ${image[1]}`,
+    )
   }
 })
 
@@ -110,4 +120,15 @@ test('the icon is a self-contained 36×36 SVG', () => {
   assert.match(svg, /height="36"/)
   assert.match(svg, /viewBox="0 0 36 36"/)
   assert.doesNotMatch(svg, /<text|<image|<style|on[a-z]+=/)
+})
+
+test('the README preview images resolve inside the package', () => {
+  for (const doc of ['README.md', 'README.en.md']) {
+    const images = [...read(doc).matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)].map((match) => match[1])
+    assert.equal(images.length, 1, `${doc} carries one preview image`)
+    for (const image of images) {
+      assert.equal(image.startsWith('http'), false, `${doc} uses a packaged image`)
+      assert.equal(exists(image), true, `${doc} -> ${image}`)
+    }
+  }
 })

@@ -2,7 +2,9 @@
 
 [简体中文](architecture.md) · English
 
-Current for dsh-cue `0.1.x`, verified against DeepSeek Harness `0.3.0-rc.1` on macOS.
+Current for dsh-cue `0.1.x`. Notification-channel system behaviour follows what was
+measured on macOS with DeepSeek Harness `0.3.0-rc.1`; the remaining Host / Client
+contracts here were re-checked against the shipped sources of `0.3.0-rc.2`.
 
 The README describes what the plugin does and how to use it. This document records why it
 is built this way: the behaviour measured on a real installation, the decisions those
@@ -23,8 +25,8 @@ delivery.
 | Notification | One OS notification raised through the renderer's `Notification` constructor. |
 | Pending interaction | A request the app is waiting on in a session: an approval, a question, or a plan review. The app exposes at most one per session. |
 | Grace window | The delay a pending interaction must outlive before it notifies, so anything handled inside it never appears. |
-| Watching interval | The time a page holds a live reference to one running session and reads its cue projection. |
-| Settle window | The 400 ms after a session stops running during which its last projection frame may still land. |
+| Baseline reading | The first cue value a page sees for a session; it records the turn number and never notifies. |
+| In-flight excusal | The one completion of a turn already running when the page started watching is not announced. |
 
 ## Measured facts
 
@@ -37,7 +39,8 @@ These are observations, not assumptions. Each one rules out an otherwise reasona
 | A background window keeps `visibilityState === 'visible'`. | Observed. | Silence cannot use `visibilityState`; it must use `document.hasFocus()`. |
 | macOS attributes a notification to the sending bundle, and a notification sent before the permission decision is dropped while `Notification.permission` still reads `granted`. | Recorded in [dsh-notice's channel ADR](https://github.com/ECHOUniverse/dsh-notice/blob/HEAD/docs/adr/0001-notification-channel.md) with `usernoted` logs. | The first alert can be silently missing. This is a documented limitation, not a bug to paper over. |
 | The approval and question waterfalls are claimed by the official UI before a late-loaded third-party bundle runs. | [dsh-notice's pending-interaction ADR](https://github.com/ECHOUniverse/dsh-notice/blob/HEAD/docs/adr/0003-pending-interactions-over-waterfall.md). | Do not register waterfall listeners. Read the published `uiSession.sessionStatus` instead. |
-| `sessionStatus` exposes `running` plus one `pendingInteraction` whose `kind` is `approval`, `question`, or `plan-review`; a plan review is a question whose intent is `plan-review`. | Read from the shipped `dsh-client-ui-session-status`, `dsh-client-ui-user-questions`, and `dsh-plan-mode` sources of `0.3.0-rc.1`. | Six notification cases map to two sources, not six listeners. |
+| `sessionStatus` exposes `running` plus one `pendingInteraction` whose `kind` is `approval`, `question`, or `plan-review`; a plan review is a question whose intent is `plan-review`. | Read from the shipped `dsh-client-ui-session-status`, `dsh-client-ui-user-questions`, and `dsh-plan-mode` sources of `0.3.0-rc.2`. | Six notification cases map to two sources, not six listeners. |
+| The Host-wide Session control stream delivers every client-visible projection, including units declared `summary: false`, into the Client's Session-list snapshot (`projectionValues`). | Read from the shipped `dsh-api-session-controller` and `dsh-session-projection` sources and READMEs of `0.3.0-rc.2`. | The Client can read `dshCue` from `sessions.list` without retaining a session or subscribing to its face. |
 | Locale files are found through a language chain: `zh-CN` → `zh-CN.json` (also the upper-case region variant) → `zh.json` → `en.json`. | Read from `dsh-plugin-detail`. | One `locale/zh.json` serves every Chinese locale id. |
 | `dsh.compatibility` is not read by this release; `engines.dsh` alone gates a plugin. | Read from `dsh-app-boot`'s `evaluatePluginCompatibility`. | Do not ship a compatibility map. It would be dead metadata. |
 | `dsh.bundle.platforms` refuses installation on other Host platforms with `unsupported-platform`. | Read from `dsh-plugin-manager`. | A `darwin` gate would block untested platforms outright; the plugin documents macOS instead. |
@@ -53,9 +56,10 @@ reach Electron's main process. Only the renderer's `Notification` constructor ca
 app's identity, click callbacks, and focus state.
 
 **Decision.** The Host computes content; the Client raises notifications. The Host's
-projection is declared with `summary: false` so the session list never pays for it, and its
-wire value carries a finished `{ turn, notify, kind, body }`. The Client decides nothing
-about the turn.
+projection is declared with `summary: false`, so Session summary rows never carry it; the
+Host-wide Session control stream still delivers every client-visible projection, and the
+Client reads the cue from the Session-list snapshot. Its wire value carries a finished
+`{ turn, notify, kind, body }`. The Client decides nothing about the turn.
 
 **Consequences.** No notification when the window is closed. That is accepted, and stated
 in the README.
@@ -110,11 +114,14 @@ Concurrent requests in one session are limited by what the app exposes: one at a
 **Context.** The Client should not fold session events, and the notification body is the
 same regardless of who shows it.
 
-**Decision.** The fold and the text pipeline live in `lib/` as pure functions. The Host
-turns a state into the wire value; the Client renders the label and shows it. Markdown is
-stripped — including a code fence left unterminated by an output-limit cut — whitespace
-collapsed, and text longer than 180 code points is cut at the last sentence, clause, or
-space boundary in the final half of the budget, with one `…`.
+**Decision.** The fold and the text pipeline live in `lib/` as pure functions. The fold
+already cleans and cuts each reply into its notification excerpt (at most 181 code points)
+and does the same for the failure message, so the projection state never holds the full
+reply. The Host turns that state into the wire value; the Client renders the label and
+shows it. Markdown is stripped — including a code fence left unterminated by an
+output-limit cut — whitespace collapsed, and text longer than 180 code points is cut at the
+last sentence, clause, or space boundary in the final half of the budget, with one `…`.
+Bump `stateVersion` when the state fields or fold semantics change.
 
 **Consequences.** The same body for the same reply. The functions are testable with a
 plain Node process, which is why they were extracted from `index.js`.
@@ -142,26 +149,34 @@ plugin while it runs.
 volatile references the Host uses and reads them per decision; the form writes through the
 row's own mutation API and never keeps a copy.
 
+An immediate write passes no fixed revision: `ConfigForm` chains consecutive writes on its
+latest queued or mirrored revision, so a quick second click is not refused for a stale
+revision fence. The subagent switch covers both turn outcomes and pending interactions: the Host
+filters outcomes, and the Client filters interactions by the Session row's `origin`.
+
 **Consequences.** Edits apply to the next decision. A host view that clears a field falls
 back to the documented default rather than to `undefined`.
 
-### D9 — A reference lives exactly as long as the running interval
+### D9 — Read cues from the Session list; retain no Session reference
 
-**Context.** A retained session reference is what lets the Client read the projection. It
-must be released, but not before the closing turn's frame lands.
+**Context.** The earlier design retained a live reference while a Session ran and
+subscribed to its projection face, then kept the reference for a 400 ms settle window
+after it stopped to await the final frame. That needed reference lifecycle management on
+the Client and staked a missed notification on a time window.
 
-**Decision.** Watch a session from the moment it is seen running until it stops, then
-release after a 400 ms settle window; a turn that starts inside those 400 ms keeps the
-reference. The window is deliberately generous: a background window or IPC jitter can
-deliver the last `dshCue` projection frame well after `running: false`, and a frame that
-lands after the window would be missed. The entry carries one settle timer, cancelled when
-the session runs again, when the entry is released, and on reset or disposal. When watching
-begins mid-turn, exactly one terminal turn — the one already in flight — is excused; later
-turns in the same running interval are announced.
+**Decision.** Use the Host-wide Session control stream: its baseline and every
+`sessionProjections.onEventChanged` frame contain all client-visible projections, and the
+Client manager stores them in the Session list's `projectionValues` /
+`projectionsBySession`. The plugin only subscribes to `sessions.list` and scans each row's
+`projectionValues.dshCue`; it retains nothing, subscribes to no face, and has no settle
+timer. The first cue value seen only establishes a baseline; a turn already running when
+the page opens is excused once through the `preexisting` mark. Running state still comes
+from `uiSession.sessionStatus`, and only marks that excusal.
 
-**Consequences.** No backfill when a page opens, no missed announcement for the turn that
-follows. References never outlive the running interval by more than 400 ms, which costs one
-retained reference per session that just stopped.
+**Consequences.** It depends on the control stream keeping non-summary projections; if the
+Harness changes that path, re-check it in the breakage table. In exchange there is no held
+reference and no 400 ms guess, and a cue frame that arrives after `running: false` is still
+read.
 
 ### D10 — Copy lives beside its realm
 
@@ -202,7 +217,8 @@ reason to re-run the suite and the manual check, not to guess.
 | --- | --- | --- |
 | `uiSession.sessionStatus` → `running`, `pendingInteraction.key`, `.kind`, `.toolName`, `.questions` | Every pending-request notification | Update `arm`, `reconcile`, and the copy tests. |
 | `sessions.list.byId[].retainedBy.mainView` | Which session is in view, for precise withdrawal | Replace `currentSessionId`. |
-| `sessions.retain` and `session.projections.faceOf('dshCue')` | Reading one session's cue | Replace the watching interval. |
+| `sessions.list` snapshot's `byId[].projectionValues.dshCue` (delivered by the Host-wide control stream) | Reading each session's cue | Replace `scanCues` and the baseline logic. |
+| `sessions.list.byId[].origin` | Recognising subagent sessions to filter their pending interactions | Update `isSubagent` and its tests. |
 | `plugins.row.config` slot with key `dsh-cue#dsh-cue` and `form.state` / `form.mutate` | The inline four-option form | The form disappears; notifications keep working by design. |
 | `window.__ModuleLoader__.load` wrapper | Loading the Client at all | Edit the wrapper by hand. |
 | `Notification` constructor, `onclick`, `onclose` | Showing, opening, withdrawing | Re-measure before changing the notification policy. |
@@ -217,7 +233,8 @@ npm run test    # the suite alone
 The suite uses `node:test` only. `lib/` is imported directly by `test/text.test.js` and
 `test/turn.test.js`; the real `client.js` runs inside a `node:vm` sandbox built from fake
 context services, a fake `Notification`, and virtual timers (`test/helpers/client-harness.mjs`),
-and its row form is driven with a minimal React stub by `test/row-config.test.js`. The real
+and its row form is driven with a minimal React stub by `test/row-config.test.js`. The harness
+carries cue values through its Session-list snapshot just as the Client's control stream does. The real
 `index.js` is imported by `test/index.test.js`, with the two optional peers stubbed by a
 `node:module` loader hook.
 `test/manifest.test.js` guards the packaging rules that a future edit could quietly break:
@@ -233,8 +250,8 @@ rendered layout, and the click that brings the window forward.
 
 - `dsh.bundle.platforms`: would refuse installation on every host that was not verified.
 - `dsh.compatibility`: no longer read by the Harness.
-- A separate `docs/DETAIL.md`: each locale points `meta.detail` at its own README, so the
-  detail page follows the interface language without a second copy of the text.
+- The full README as the plugin detail: `meta.detail` points at a one-image document per
+  language, keeping the Plugins page short; the full README serves npm and GitHub.
 - A native helper, `osascript`, or a server-side delivery path: all of them lose the app's
   notification identity or need a second permission grant.
 - Any settings page beyond the row's four fields.

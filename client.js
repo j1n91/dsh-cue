@@ -1,10 +1,10 @@
 /**
  * dsh-cue Client half.
  *
- * The notification logic decides nothing about the turn: it reads finished values (the Host
- * projection for turn outcomes, the shared pending-interaction table for approvals and
- * questions), then dispatches, silences, withdraws, and opens. It owns exactly one timer —
- * the grace window a pending request must outlive.
+ * The notification logic decides nothing about the turn: it reads finished values (the cue
+ * projection the Session list carries for turn outcomes, the shared pending-interaction
+ * table for approvals and questions), then dispatches, silences, withdraws, and opens. It
+ * owns exactly one timer — the grace window a pending request must outlive.
  *
  * The configuration form is a separate, optional contribution to the Plugins page's
  * `plugins.row.config` slot. It is installed through `ctx.inject`, so a future slot-contract
@@ -25,12 +25,6 @@ window.__ModuleLoader__.load({
     const CUE = 'dshCue'
     /** Pending-interaction kinds this plugin may hold a notification for. */
     const PENDING = ['approval', 'question']
-    /**
-     * How long a closing turn's projection frame may take to land before the reference is
-     * released. A background window or IPC jitter can deliver the last `dshCue` frame well
-     * after `running: false`, so the window is generous rather than tight.
-     */
-    const SETTLE_MS = 400
     /** The Plugins page's row-configuration key: `<package>#<row id>`. */
     const ROW_KEY = 'dsh-cue#dsh-cue'
 
@@ -162,7 +156,9 @@ window.__ModuleLoader__.load({
 
         const commit = (field, value) => {
           try {
-            void form.mutate([{ op: 'set', path: [field], value }], state.revision).catch(() => {})
+            // No fixed revision: the form chains rapid writes on its latest accepted
+            // revision instead of rejecting the second write with a stale fence.
+            void form.mutate([{ op: 'set', path: [field], value }]).catch(() => {})
           } catch {
             // A refused write leaves the previous value visible; the Host owns validation.
           }
@@ -183,7 +179,8 @@ window.__ModuleLoader__.load({
             max: 60000,
             step: 1,
             defaultValue: String(value),
-            'aria-label': words[field][0],
+            'aria-labelledby': `dsh-cue-${field}-label`,
+            'aria-describedby': `dsh-cue-${field}-hint`,
             disabled: !writable,
             style: { ...inputStyle, opacity: writable ? 1 : 0.6 },
             onBlur: (event) => {
@@ -207,7 +204,8 @@ window.__ModuleLoader__.load({
           type: 'button',
           role: 'switch',
           'aria-checked': value === true,
-          'aria-label': words[field][0],
+          'aria-labelledby': `dsh-cue-${field}-label`,
+          'aria-describedby': `dsh-cue-${field}-hint`,
           disabled: !writable,
           style: {
             ...trackBase,
@@ -225,8 +223,8 @@ window.__ModuleLoader__.load({
           const value = values[field] ?? FALLBACK[field]
           const control = field === 'graceMs' ? numeric(field, value) : toggle(field, value)
           return h('div', { key: field, style: rowStyle }, h('div', { style: textStyle },
-            h('div', { style: labelStyle }, words[field][0]),
-            h('div', { style: hintStyle }, words[field][1]),
+            h('div', { id: `dsh-cue-${field}-label`, style: labelStyle }, words[field][0]),
+            h('div', { id: `dsh-cue-${field}-hint`, style: hintStyle }, words[field][1]),
           ), control)
         })
 
@@ -235,21 +233,18 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['sessions', 'uiWorkspace', 'uiSession', 'uiSession.sessionStatus'],
+      inject: ['sessions', 'uiSession', 'uiSession.sessionStatus'],
       apply(ctx, config) {
         if (typeof Notification === 'undefined') return
 
         const status = ctx.uiSession.sessionStatus
-        const sessions = ctx.sessions
-        const list = sessions.list
+        const list = ctx.sessions.list
 
         /** One live notification per Session, so nothing ever stacks. */
         const notes = new Map()
-        /** Live Session references, held only while that Session runs. */
-        const cues = new Map()
         /** Last turn whose terminal outcome was already processed, per Session. */
         const handled = new Map()
-        /** Whether the current watching interval began before this page was watching it. */
+        /** Whether the current running interval began before this page started watching. */
         const preexisting = new Map()
         /** Grace timer and the pending-interaction key it waits on. */
         const timers = new Map()
@@ -276,6 +271,7 @@ window.__ModuleLoader__.load({
 
         /** Live configuration reads: an edit applies to the very next decision. */
         const silentNow = () => readValue(config?.silentWhenFocused, true) !== false
+        const subagentsNow = () => readValue(config?.notifySubagents, false) === true
         const graceNow = () => {
           const value = Number(readValue(config?.graceMs, 1200))
           return Number.isFinite(value) ? Math.min(60000, Math.max(0, value)) : 1200
@@ -285,6 +281,20 @@ window.__ModuleLoader__.load({
           const row = list.getSnapshot()?.byId?.[id]
           const title = row?.displayTitle
           return typeof title === 'string' && title !== '' ? title : say('session')
+        }
+
+        /** Whether the Session's row marks it as a subagent. */
+        const isSubagent = (id) => list.getSnapshot()?.byId?.[id]?.origin === 'subagent'
+
+        /** Open a Session through the optional workspace service; clicking is never fatal. */
+        const openSession = (id) => {
+          const workspace = ctx.get('uiWorkspace')
+          if (typeof workspace?.openSession !== 'function') return
+          try {
+            workspace.openSession(id)
+          } catch {
+            // An archived or vanished Session simply does not open.
+          }
         }
 
         const closeNote = (id, kinds) => {
@@ -301,6 +311,9 @@ window.__ModuleLoader__.load({
 
         const show = (id, kind, label, body) => {
           if (stopped) return
+          // Turn outcomes arrive already filtered by the Host; pending interactions are
+          // filtered here by the same subagent switch.
+          if (kind !== 'turn' && subagentsNow() !== true && isSubagent(id)) return
           if (silentNow() && document.hasFocus()) return
           closeNote(id)
           let notification
@@ -327,11 +340,7 @@ window.__ModuleLoader__.load({
             } catch {
               // A renderer that refuses focus still proceeds to open the Session.
             }
-            try {
-              ctx.uiWorkspace.openSession(id)
-            } catch {
-              // An archived or vanished Session simply does not open.
-            }
+            openSession(id)
           }
         }
 
@@ -345,19 +354,11 @@ window.__ModuleLoader__.load({
         }
 
         /**
-         * Read one retained Session's cue and announce a terminal turn not yet handled.
-         * A first reading only establishes the baseline, so nothing that ended before this
-         * page started watching can notify, and an in-progress turn never advances it.
+         * Read one cue value from the Session list and announce a terminal turn not yet
+         * handled. A first reading only establishes the baseline, so nothing that ended before
+         * this page started watching can notify, and an in-progress turn never advances it.
          */
-        const readCue = (id) => {
-          const entry = cues.get(id)
-          if (entry === undefined) return
-          let value
-          try {
-            value = entry.face.getSnapshot()
-          } catch {
-            return
-          }
+        const readCue = (id, value) => {
           if (value === null || typeof value !== 'object') return
           const turn = typeof value.turn === 'number' ? value.turn : -1
           const terminal = value.kind !== 'stopped'
@@ -381,75 +382,13 @@ window.__ModuleLoader__.load({
           announceTurn(id, value)
         }
 
-        /** Cancel a pending settle timer on one watching entry. */
-        const cancelSettle = (entry) => {
-          if (entry.settle === undefined) return
-          clearTimeout(entry.settle)
-          entry.settle = undefined
-        }
-
-        const startWatching = (id, fresh) => {
-          if (stopped) return
-          const existing = cues.get(id)
-          if (existing !== undefined) {
-            // Running again inside the settle window keeps the reference it still holds.
-            cancelSettle(existing)
-            return
-          }
-          let reference
-          try {
-            reference = sessions.retain(id, { source: 'dsh-cue', connection: true })
-          } catch {
-            return
-          }
-          let face
-          try {
-            face = reference.binding.session.projections.faceOf(CUE)
-          } catch {
-            try {
-              reference.release()
-            } catch {
-              // Releasing a reference that never opened is harmless.
-            }
-            return
-          }
-          preexisting.set(id, fresh !== true)
-          const unsubscribe = face.subscribe(() => {
-            readCue(id)
-          })
-          cues.set(id, { reference, face, unsubscribe, settle: undefined })
-          readCue(id)
-        }
-
-        const stopWatching = (id, delay) => {
-          const entry = cues.get(id)
-          if (entry === undefined) return
-          if (delay > 0) {
-            // One settle window per watching interval. A repeated reconcile must not stack
-            // a second timer that could release a reference a later interval now owns.
-            if (entry.settle !== undefined) return
-            entry.settle = setTimeout(() => {
-              entry.settle = undefined
-              if (stopped) return
-              // A turn that starts again inside the settle window keeps the reference.
-              if (running.get(id) === true) return
-              stopWatching(id, 0)
-            }, delay)
-            return
-          }
-          if (cues.get(id) !== entry) return
-          cancelSettle(entry)
-          cues.delete(id)
-          preexisting.delete(id)
-          try {
-            entry.unsubscribe()
-          } catch {
-            // A subscription whose store already closed needs no unsubscribe.
-          }
-          try {
-            entry.reference.release()
-          } catch {
-            // Releasing twice is refused by the service; treat it as already released.
+        /** Scan the cue values the Session list carries for every Session. */
+        const scanCues = () => {
+          const byId = list.getSnapshot()?.byId
+          if (byId === undefined) return
+          for (const [id, row] of Object.entries(byId)) {
+            const cue = row?.projectionValues?.[CUE]
+            if (cue !== undefined) readCue(id, cue)
           }
         }
 
@@ -500,12 +439,10 @@ window.__ModuleLoader__.load({
             const wasRunning = running.get(id)
             running.set(id, isRunning)
             if (isRunning) {
-              // A turn this page watched start is ours to announce; work already running
-              // when the page starts is not.
-              startWatching(id, wasRunning === false)
-            } else if (cues.has(id)) {
-              // Let the closing turn's projection frame land before releasing the reference.
-              stopWatching(id, SETTLE_MS)
+              // A session first seen running was already running when this page started
+              // watching it; a session that was idle and starts now is ours to announce.
+              if (wasRunning === undefined) preexisting.set(id, true)
+              else if (wasRunning === false) preexisting.delete(id)
             }
             const interaction = state.pendingInteraction
             const key = interaction?.key ?? null
@@ -521,7 +458,7 @@ window.__ModuleLoader__.load({
             if (snapshot.has(id)) continue
             running.delete(id)
             handled.delete(id)
-            stopWatching(id, 0)
+            preexisting.delete(id)
             disarm(id)
             closeNote(id)
           }
@@ -544,24 +481,27 @@ window.__ModuleLoader__.load({
 
         const onListChange = () => {
           const id = currentSessionId()
-          if (id === viewed) return
-          viewed = id
-          if (id !== undefined) closeNote(id)
+          if (id !== viewed) {
+            viewed = id
+            if (id !== undefined) closeNote(id)
+          }
+          scanCues()
         }
 
         ctx.effect(() => {
           const unsubscribeStatus = status.subscribe(reconcile)
           const unsubscribeList = list.subscribe(onListChange)
           window.addEventListener('focus', withdrawViewed)
-          // A new connection generation invalidates every held reference; decide again from
-          // the fresh baselines instead of reading dead projections.
+          // A new connection generation re-baselines the projection stream; decide again from
+          // the values that arrive on it.
           const offReset = ctx.on('connection/reset', () => {
-            for (const id of [...cues.keys()]) stopWatching(id, 0)
             running.clear()
             reconcile()
+            scanCues()
           })
           viewed = currentSessionId()
           reconcile()
+          scanCues()
           return () => {
             stopped = true
             if (typeof offReset === 'function') offReset()
@@ -569,7 +509,6 @@ window.__ModuleLoader__.load({
             unsubscribeList()
             window.removeEventListener('focus', withdrawViewed)
             for (const id of [...timers.keys()]) disarm(id)
-            for (const id of [...cues.keys()]) stopWatching(id, 0)
             for (const id of [...notes.keys()]) closeNote(id)
             handled.clear()
             running.clear()

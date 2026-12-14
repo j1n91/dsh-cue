@@ -47,7 +47,7 @@ function createFormState(value = {}, extra = {}) {
   const form = {
     state: { status: 'ready', value, revision: 7, ...extra },
     mutate(ops, revision) {
-      mutations.push({ ops, revision })
+      mutations.push({ ops, revision, argumentCount: arguments.length })
       return Promise.resolve()
     },
   }
@@ -132,6 +132,22 @@ test('renders the four rows with their copy', () => {
   harness.dispose()
 })
 
+test('every control is labelled and described by its row text', () => {
+  const { harness, RowConfig } = createForm()
+  const tree = render(RowConfig, { view: 'page', form: ready({}) })
+  const controls = [...switchesOf(tree), inputOf(tree)]
+  for (const control of controls) {
+    const labelledBy = control.props['aria-labelledby']
+    const describedBy = control.props['aria-describedby']
+    assert.equal(typeof labelledBy, 'string')
+    assert.equal(typeof describedBy, 'string')
+    assert.equal(findAll(tree, (node) => node.props.id === labelledBy).length, 1)
+    assert.equal(findAll(tree, (node) => node.props.id === describedBy).length, 1)
+    assert.equal('aria-label' in control.props, false)
+  }
+  harness.dispose()
+})
+
 test('a cleared field falls back to its documented default', () => {
   const { harness, RowConfig } = createForm()
   const tree = render(RowConfig, { view: 'page', form: ready({}) })
@@ -151,10 +167,11 @@ test('a switch click writes through the form mutation API', () => {
   summary.props.onClick()
 
   assert.deepEqual(plain(mutations), [
-    { ops: [{ op: 'set', path: ['silentWhenFocused'], value: false }], revision: 7 },
-    { ops: [{ op: 'set', path: ['notifySubagents'], value: true }], revision: 7 },
-    { ops: [{ op: 'set', path: ['includeSummary'], value: false }], revision: 7 },
+    { ops: [{ op: 'set', path: ['silentWhenFocused'], value: false }], argumentCount: 1 },
+    { ops: [{ op: 'set', path: ['notifySubagents'], value: true }], argumentCount: 1 },
+    { ops: [{ op: 'set', path: ['includeSummary'], value: false }], argumentCount: 1 },
   ])
+  assert.equal(mutations.every((entry) => entry.revision === undefined), true, 'writes chain on the latest revision')
   harness.dispose()
 })
 
@@ -188,7 +205,7 @@ test('the delay box clamps out-of-range input', () => {
   assert.equal(blur(input, '-5'), '-5')
   assert.equal(blur(input, '1500.6'), '1500.6')
   assert.deepEqual(mutations.map((entry) => entry.ops[0].value), [60000, 0, 1501])
-  for (const entry of mutations) assert.equal(entry.revision, 7)
+  for (const entry of mutations) assert.equal(entry.argumentCount, 1)
   harness.dispose()
 })
 

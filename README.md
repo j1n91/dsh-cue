@@ -1,10 +1,10 @@
 # dsh-cue
 
-[npm](https://www.npmjs.com/package/dsh-cue) · [CI](https://github.com/j1n91/dsh-cue/actions/workflows/ci.yml) · DeepSeek Harness 0.3.x · [MIT](LICENSE) · [English](README.en.md)
+DeepSeek Harness 0.3.x · macOS · [English](README.en.md) · [更新日志](CHANGELOG.md)
 
-DeepSeek Harness 的原生系统通知。会话告一段落时提醒一次，不新增任何界面。
+**DeepSeek Harness 的原生系统通知。** 会话告一段落时提醒一次，不新增任何界面。
 
-![dsh-cue 预览：macOS 原生通知与插件行内配置](docs/preview.png)
+![dsh-cue 预览：macOS 原生通知与插件行内配置](docs/preview.webp)
 
 ## 什么时候提醒
 
@@ -94,7 +94,7 @@ dsh plugin --profile desktop remove dsh-cue
 
 - 窗口需要开着；放在后台或最小化都可以。应用关闭时不会收到通知。
 - 不回补历史：页面打开时已经在跑的任务不会提醒，之后开始的回合才会。
-- 子代理会话默认静默，除非打开上面的选项。
+- 子代理会话默认静默（回合结果与待处理交互），除非打开上面的选项。
 - 同一个会话同时等待多个请求时，应用只对外暴露一个，因此只会提醒一条。
 - 仅在 macOS + DeepSeek Harness `0.3.0-rc.1` 实测；其他桌面平台未验证。
 

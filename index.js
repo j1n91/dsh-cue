@@ -38,27 +38,27 @@ const KEY = 'dshCue'
  * Register the cue projection unit.
  * @param {import('@deepseek-ai/cordis').Context} ctx - Host plugin context.
  * @param {Config} config - validated configuration; volatile fields are read through `get()`.
+ * @returns {Promise<void>} settles once the projection unit is registered.
  */
-export function apply(ctx, config) {
+export async function apply(ctx, config) {
   // The memoized view is per plugin row; a configuration edit is read on the next value.
   const view = cachedView(viewOf)
 
   const definition = {
     key: KEY,
-    stateVersion: 1,
+    stateVersion: 2,
     stateSchema: zod.object({
       turn: zod.number().int(),
       kind: zod.string(),
       detail: zod.string(),
-      turnText: zod.string(),
+      summary: zod.string(),
       subagent: zod.boolean(),
     }),
     init: (header) => initialState(header.origin),
     apply: fold,
     wire: {
-      // A cue is not a Session-list fact: keeping it out of summary rows means the list
-      // never pays for it. The follow baseline still carries every client-visible unit,
-      // which is how a retained Session receives it.
+      // A cue stays out of Session summary rows; the Host-wide control stream still carries
+      // every client-visible unit, which is how the Client list snapshot receives it.
       summary: false,
       viewSchema: zod.object({
         turn: zod.number().int(),
@@ -73,7 +73,8 @@ export function apply(ctx, config) {
     },
   }
 
-  // `register` hands back its own effect disposer, so this composing effect adopts it: the
-  // unit's lifetime is exactly this plugin row's, including a link-install reload.
-  ctx.effect(() => ctx.sessionProjections.register(definition), 'dsh-cue: cue projection')
+  // Registration belongs to this plugin row's fiber, so its lifetime is exactly the row's,
+  // including a link-install reload. Awaiting it keeps activation honest: a registration
+  // failure fails the plugin instead of leaving it active with no projection.
+  await ctx.sessionProjections.register(definition)
 }

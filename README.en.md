@@ -1,10 +1,10 @@
 # dsh-cue
 
-[npm](https://www.npmjs.com/package/dsh-cue) · [CI](https://github.com/j1n91/dsh-cue/actions/workflows/ci.yml) · DeepSeek Harness 0.3.x · [MIT](LICENSE) · [简体中文](README.md)
+DeepSeek Harness 0.3.x · macOS · [简体中文](README.md) · [Changelog](CHANGELOG.md)
 
-Native notifications for DeepSeek Harness sessions. Nothing is added to the interface.
+**Native notifications for DeepSeek Harness sessions.** One quiet alert when a session finishes, with nothing added to the interface.
 
-![dsh-cue preview: native macOS notifications and inline plugin settings](docs/preview.en.png)
+![dsh-cue preview: native macOS notifications and inline plugin settings](docs/preview.en.webp)
 
 ## When it notifies
 
@@ -94,7 +94,7 @@ The interface follows the app language: English or Chinese.
 
 - The window must be open; background or minimized is fine. No notifications arrive while the app is closed.
 - There is no backfill: work already running when the page opens is not announced. Turns that start afterwards are.
-- Subagent sessions are silent unless the option above is on.
+- Subagent sessions stay silent (turn outcomes and pending requests) unless the option above is on.
 - If a session is waiting on several requests at once, the app exposes one, so it raises one notification.
 - Verified on macOS with DeepSeek Harness `0.3.0-rc.1`. Other desktop platforms are untested.
 

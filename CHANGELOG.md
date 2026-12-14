@@ -4,6 +4,33 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.4] - 2026-12-14
+
+### 变更
+
+- Client 不再在会话运行时 retain 实时引用、订阅投影 face 或等待 400 ms settle；
+  改为从 Host 全局控制流写入的会话列表快照读取 `dshCue`，晚到的收尾帧仍会处理。
+- 投影 state 只保存清洗、截断后的回复摘要（不超过 181 个 code point）和失败消息，
+  不再保存整条回复；`stateVersion` 提升到 2，旧 checkpoint 会失效并重新折叠。
+- Host 端 `apply` 改为 `async` 并 await 投影注册；注册失败会让插件激活失败，
+  而不是留下一个没有投影的存活插件。
+- 行内表单写入不再固定旧 revision，连续修改会按最新 revision 衔接；
+  快速连点不会因过期 revision 丢写。
+- 待处理交互也遵守“通知子代理会话”开关；`uiWorkspace` 改为可选依赖，缺失时通知仍可用。
+- 表单控件用 `aria-labelledby` / `aria-describedby` 关联标签与提示。
+
+### 文档与显示
+
+- 重排中英文 README 顶部元信息与简介，并链接更新日志；预览图改为无损 WebP，
+  npm tarball 由约 390 KiB 降至约 144 KiB。
+- 新增中英文单图插件详情文档 `docs/DETAIL.md` 与 `docs/DETAIL.en.md`；DSH 插件页
+  只显示精简说明与预览图，locale 描述覆盖能力、宽限、四项配置与系统边界。
+
+### 工程化
+
+- CI 改为 Node 22 与 Node 24 矩阵。
+- 测试套件增至 78 项，覆盖投影摘要有界、配置连写、子代理待处理交互等。
+
 ## [0.1.3] - 2026-12-14
 
 ### 修复
@@ -74,6 +101,7 @@
 
 - 无打包器、无运行时依赖：Host 只用 Harness 自带的包，Client 是单个手写模块。
 
+[0.1.4]: https://github.com/j1n91/dsh-cue/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/j1n91/dsh-cue/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/j1n91/dsh-cue/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/j1n91/dsh-cue/compare/v0.1.0...v0.1.1

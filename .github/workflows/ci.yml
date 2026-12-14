@@ -6,12 +6,15 @@ on:
 
 jobs:
   check:
-    name: npm run check
+    name: npm run check (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [22, 24]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: ${{ matrix.node-version }}
       # No dependencies are installed: the suite uses `node:test` only.
       - run: npm run check
