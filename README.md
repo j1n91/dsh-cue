@@ -1,10 +1,8 @@
 # dsh-cue
 
-[![npm 版本](https://img.shields.io/npm/v/dsh-cue)](https://www.npmjs.com/package/dsh-cue) [![CI](https://github.com/j1n91/dsh-cue/actions/workflows/ci.yml/badge.svg)](https://github.com/j1n91/dsh-cue/actions/workflows/ci.yml) ![DSH 版本要求](https://img.shields.io/badge/DSH-0.3.x-6b7280) [![许可 MIT](https://img.shields.io/badge/license-MIT-6b7280)](LICENSE)
+[npm](https://www.npmjs.com/package/dsh-cue) · [CI](https://github.com/j1n91/dsh-cue/actions/workflows/ci.yml) · DeepSeek Harness 0.3.x · [MIT](LICENSE) · [English](README.en.md)
 
 DeepSeek Harness 的原生系统通知。会话告一段落时提醒一次，不新增任何界面。
-
-简体中文 · [English](README.en.md)
 
 ![dsh-cue 预览：macOS 原生通知与插件行内配置](docs/preview.png)
 

@@ -4,6 +4,23 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.3] - 2026-12-14
+
+### 修复
+
+- `npm test` 与 `npm run check` 改为 `node --test "test/*.test.js"`，修复 Node 22 下目录
+  参数导致的 `Cannot find module .../test` 报错。
+- README 顶部元信息改为单行纯文本链接，修复 DSH 插件详情页中图片徽章竖排堆叠的问题。
+
+### 文档
+
+- 架构文档改为双语：`docs/architecture.md` 为中文，`docs/architecture.en.md` 为英文，
+  两份 README 互链。
+
+### 工程化
+
+- CI 工作流升级至 `actions/checkout@v5` 与 `actions/setup-node@v5`，消除 Node 20 弃用提示。
+
 ## [0.1.2] - 2026-12-14
 
 ### 修复
@@ -57,6 +74,7 @@
 
 - 无打包器、无运行时依赖：Host 只用 Harness 自带的包，Client 是单个手写模块。
 
+[0.1.3]: https://github.com/j1n91/dsh-cue/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/j1n91/dsh-cue/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/j1n91/dsh-cue/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/j1n91/dsh-cue/releases/tag/v0.1.0
