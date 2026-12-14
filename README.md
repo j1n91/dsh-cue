@@ -104,5 +104,5 @@ dsh plugin --profile desktop remove dsh-cue
 
 ## 架构与许可
 
-- 架构说明见 [docs/architecture.md](docs/architecture.md)（英文）。
-- 许可：[MIT](LICENSE)。
+- 架构说明：[docs/architecture.md](docs/architecture.md) · [English](docs/architecture.en.md)
+- 许可：[MIT](LICENSE)

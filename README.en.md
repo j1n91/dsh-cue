@@ -104,5 +104,5 @@ The interface follows the app language: English or Chinese.
 
 ## Architecture & License
 
-- Architecture notes: [docs/architecture.md](docs/architecture.md).
-- License: [MIT](LICENSE).
+- Architecture notes: [docs/architecture.en.md](docs/architecture.en.md) · [简体中文](docs/architecture.md)
+- License: [MIT](LICENSE)

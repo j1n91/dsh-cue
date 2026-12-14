@@ -1,238 +1,165 @@
-# Architecture
+# 架构说明
 
-Current for dsh-cue `0.1.x`, verified against DeepSeek Harness `0.3.0-rc.1` on macOS.
+简体中文 · [English](architecture.en.md)
 
-The README describes what the plugin does and how to use it. This document records why it
-is built this way: the behaviour measured on a real installation, the decisions those
-measurements forced, and the costs that come with them. It is written for the next person
-who has to change the plugin without breaking what was verified by hand.
+适用于 dsh-cue `0.1.x`，已在 macOS + DeepSeek Harness `0.3.0-rc.1` 实测。
 
-## Scope
+README 说明这个插件做什么、怎么用；本文记录**为什么这么设计**：真实安装环境下实测到的行为、这些实测倒逼出的架构决策，以及随之而来的取舍。写给之后要改动本插件的人，避免在不知情的情况下破坏已经手工验证过的行为。
 
-One job: tell the person when a session needs them, without adding anything to the
-interface. Everything below follows from that, including what the plugin deliberately does
-not do: no history, no badge, no sound or icon override, no per-session rules, no external
-delivery.
+## 边界
 
-## Terms
+只做一件事：在会话需要你时提醒一次，不新增任何界面。下文所有决策都由此推导，包括刻意不做的东西：没有通知历史、没有未读角标、不覆盖声音与图标、不做按会话规则、不接外部推送。
 
-| Term | Meaning here |
+## 术语
+
+| 术语 | 本文含义 |
 | --- | --- |
-| Notification | One OS notification raised through the renderer's `Notification` constructor. |
-| Pending interaction | A request the app is waiting on in a session: an approval, a question, or a plan review. The app exposes at most one per session. |
-| Grace window | The delay a pending interaction must outlive before it notifies, so anything handled inside it never appears. |
-| Watching interval | The time a page holds a live reference to one running session and reads its cue projection. |
-| Settle window | The 400 ms after a session stops running during which its last projection frame may still land. |
+| 通知（Notification） | 通过渲染进程的 `Notification` 构造函数发出的一条系统通知。 |
+| 待处理交互（Pending interaction） | 会话中正在等待用户响应的请求：授权、提问或方案评审。应用对每个会话最多暴露一条。 |
+| 宽限窗口（Grace window） | 待处理交互发出通知前必须持续的等待时长，期间已被处理的请求绝不出现。 |
+| 观察区间（Watching interval） | 页面持有某个运行中会话的实时引用、并订阅其 cue 投影的时间段。 |
+| 稳定窗口（Settle window） | 会话停止运行后的 400 ms 缓冲期，用来等待最后一条投影帧到达。 |
 
-## Measured facts
+## 实测事实
 
-These are observations, not assumptions. Each one rules out an otherwise reasonable design.
+以下都是实测观察，不是假设。每一条都直接排除了某种看似合理的替代方案。
 
-| Fact | How it was established | What it forces |
+| 实测事实 | 验证来源 | 倒逼出的约束 |
 | --- | --- | --- |
-| A second notification carrying the same `tag` closes both the old and the new one. | Observed on this installation; the same behaviour is reported in [dsh-notice's channel ADR](https://github.com/ECHOUniverse/dsh-notice/blob/HEAD/docs/adr/0001-notification-channel.md). | Never pass `tag`. Hold one notification object per session, `close()` it, then construct the next. |
-| `close()` on a delivered notification fires `onclose` within about a millisecond. | Observed. | Close-then-show is safe; the map entry can be released synchronously. |
-| A background window keeps `visibilityState === 'visible'`. | Observed. | Silence cannot use `visibilityState`; it must use `document.hasFocus()`. |
-| macOS attributes a notification to the sending bundle, and a notification sent before the permission decision is dropped while `Notification.permission` still reads `granted`. | Recorded in [dsh-notice's channel ADR](https://github.com/ECHOUniverse/dsh-notice/blob/HEAD/docs/adr/0001-notification-channel.md) with `usernoted` logs. | The first alert can be silently missing. This is a documented limitation, not a bug to paper over. |
-| The approval and question waterfalls are claimed by the official UI before a late-loaded third-party bundle runs. | [dsh-notice's pending-interaction ADR](https://github.com/ECHOUniverse/dsh-notice/blob/HEAD/docs/adr/0003-pending-interactions-over-waterfall.md). | Do not register waterfall listeners. Read the published `uiSession.sessionStatus` instead. |
-| `sessionStatus` exposes `running` plus one `pendingInteraction` whose `kind` is `approval`, `question`, or `plan-review`; a plan review is a question whose intent is `plan-review`. | Read from the shipped `dsh-client-ui-session-status`, `dsh-client-ui-user-questions`, and `dsh-plan-mode` sources of `0.3.0-rc.1`. | Six notification cases map to two sources, not six listeners. |
-| Locale files are found through a language chain: `zh-CN` → `zh-CN.json` (also the upper-case region variant) → `zh.json` → `en.json`. | Read from `dsh-plugin-detail`. | One `locale/zh.json` serves every Chinese locale id. |
-| `dsh.compatibility` is not read by this release; `engines.dsh` alone gates a plugin. | Read from `dsh-app-boot`'s `evaluatePluginCompatibility`. | Do not ship a compatibility map. It would be dead metadata. |
-| `dsh.bundle.platforms` refuses installation on other Host platforms with `unsupported-platform`. | Read from `dsh-plugin-manager`. | A `darwin` gate would block untested platforms outright; the plugin documents macOS instead. |
-| A package listed in `dsh.client.inject` that the Host cannot deliver leaves the client entry pending forever. | Reported in [dsh-notify-me's compatibility notes](https://github.com/chromoany/dsh-notify-me/blob/HEAD/docs/compatibility.en.md). | `dsh.client.inject` is not declared at all. |
+| 发送第二条带有相同 `tag` 的通知，会把旧通知和新通知一起关掉。 | 本机实测；[dsh-notice 通道 ADR](https://github.com/ECHOUniverse/dsh-notice/blob/HEAD/docs/adr/0001-notification-channel.md) 也记录了相同现象。 | 绝不传 `tag`。按会话持有一个通知对象，先 `close()` 再构造下一条。 |
+| 对已发出的通知调用 `close()`，约 1 ms 内会触发 `onclose`。 | 本机实测。 | 先关再发是安全的；Map 记录可以同步释放。 |
+| 后台窗口的 `visibilityState` 仍为 `'visible'`。 | 本机实测。 | 聚焦静默不能用 `visibilityState`，必须用 `document.hasFocus()`。 |
+| macOS 会把通知归属到发送它的应用 bundle；在用户完成授权前发出的通知会被静默丢弃，同时 `Notification.permission` 仍显示 `granted`。 | [dsh-notice 通道 ADR](https://github.com/ECHOUniverse/dsh-notice/blob/HEAD/docs/adr/0001-notification-channel.md) 中的 `usernoted` 日志。 | 首次授权前的第一条提醒可能丢失。这是如实记录的系统限制，而非需要掩盖的 bug。 |
+| 授权与提问的 waterfall 会先被官方 UI 认领，后加载的第三方插件收不到。 | [dsh-notice 待处理交互 ADR](https://github.com/ECHOUniverse/dsh-notice/blob/HEAD/docs/adr/0003-pending-interactions-over-waterfall.md)。 | 不注册 waterfall 监听，改为订阅官方 UI 发布的 `uiSession.sessionStatus`。 |
+| `sessionStatus` 暴露 `running` 以及单条 `pendingInteraction`（`kind` 为 `approval`、`question` 或 `plan-review`；方案评审本质是 intent 为 `plan-review` 的提问）。 | 核对 `0.3.0-rc.1` 随附的 `dsh-client-ui-session-status`、`dsh-client-ui-user-questions` 与 `dsh-plan-mode` 源码。 | 6 种通知场景归口到 2 个数据源，而不是 6 个监听器。 |
+| 语言包按回退链查找：`zh-CN` → `zh-CN.json`（含大写地区变体）→ `zh.json` → `en.json`。 | 核对 `dsh-plugin-detail` 源码。 | 一份 `locale/zh.json` 即可覆盖所有中文地区标识。 |
+| 当前版本不读取 `dsh.compatibility`，仅由 `engines.dsh` 做版本门槛校验。 | 核对 `dsh-app-boot` 的 `evaluatePluginCompatibility`。 | 不附带兼容性映射表，避免留下死元数据。 |
+| `dsh.bundle.platforms` 会在其他宿主平台上直接报 `unsupported-platform` 并拒绝安装。 | 核对 `dsh-plugin-manager` 源码。 | 写死 `darwin` 会一刀切拦住未测平台；改为在文档中明确仅 macOS 实测。 |
+| 若 `dsh.client.inject` 列出了宿主无法提供的包，客户端入口会永久挂起。 | [dsh-notify-me 兼容性说明](https://github.com/chromoany/dsh-notify-me/blob/HEAD/docs/compatibility.en.md)。 | 完全不声明 `dsh.client.inject`。 |
 
-## Decisions
+## 架构决策
 
-### D1 — Delivery happens in the renderer
+### D1 — 通知在渲染进程发出
 
-**Context.** On macOS a notification belongs to the bundle that sends it, and that
-identity does not survive `exec`/`spawn`. The Host runs in a Node child process and cannot
-reach Electron's main process. Only the renderer's `Notification` constructor carries the
-app's identity, click callbacks, and focus state.
+**背景。** 在 macOS 上，通知归属于发送它的应用 bundle，这种归属关系无法跨越 `exec`/`spawn` 传递。Host 运行在 Node 子进程中，触达不到 Electron 主进程；只有渲染进程的 `Notification` 构造函数同时具备应用身份、点击回调与窗口聚焦状态。
 
-**Decision.** The Host computes content; the Client raises notifications. The Host's
-projection is declared with `summary: false` so the session list never pays for it, and its
-wire value carries a finished `{ turn, notify, kind, body }`. The Client decides nothing
-about the turn.
+**决策。** Host 负责计算内容，Client 负责派发通知。Host 的投影声明 `summary: false`，会话列表不会为它付出开销；传输值只包含算好的 `{ turn, notify, kind, body }`，Client 不对回合本身做任何业务判定。
 
-**Consequences.** No notification when the window is closed. That is accepted, and stated
-in the README.
+**代价。** 窗口关闭后无法收到通知。这是可接受的取舍，已在 README 中写明。
 
-### D2 — One notification per session, never `tag`
+### D2 — 一会话一条，绝不用 `tag`
 
-**Context.** `tag` would be the obvious way to replace a notification, and it is exactly
-what macOS Electron gets wrong here: the two objects cancel each other.
+**背景。** 用 `tag` 替换旧通知看似顺理成章，但恰恰在 macOS Electron 下会触发双杀（新旧两条同时消失）。
 
-**Decision.** A `Map<sessionId, { notification, kind }>` holds at most one live object per
-session. Showing a new one closes the old one and then constructs the next. The map entry
-is removed on `close`, on click, and on precise withdrawal.
+**决策。** 用 `Map<sessionId, { notification, kind }>` 为每个会话最多保存一个存活通知对象。发新通知前先关闭旧通知再新建；在 `onclose`、点击回调及精准撤回时移除 Map 条目。
 
-**Consequences.** No stacking, no ghost entries. The map is the only state that must be
-correct for notifications not to leak.
+**代价。** 不堆叠、无幽灵条目。只要维护好这一个 Map，通知对象就不会泄漏。
 
-### D3 — Presentation belongs to macOS
+### D3 — 外观与声音交还给 macOS
 
-**Context.** `silent` and `icon` would override choices the person already made in System
-Settings, and an icon can never match the app's own attribution.
+**背景。** 设置 `silent` 或 `icon` 会覆盖用户在系统设置里选好的偏好，而且自定义图标永远无法对齐应用自身的系统归属样式。
 
-**Decision.** The constructor receives a title and, only when non-empty, a body. A
-body-less notification is built with one argument, so no empty `body` reaches the system.
+**决策。** 构造通知时只传标题，且仅当正文非空时才传 `body`；无正文通知只传单参数，避免把空 `body` 传给系统。
 
-**Consequences.** The plugin cannot promise a sound or a banner style. The README says so.
+**代价。** 插件无法承诺特定提示音或横幅样式，README 已如实说明。
 
-### D4 — Silence is `document.hasFocus()`
+### D4 — 用 `document.hasFocus()` 判定静默
 
-**Context.** `visibilityState` stays `visible` when the app is in the background.
+**背景。** 窗口切到后台时 `visibilityState` 依然是 `'visible'`。
 
-**Decision.** Before showing, the Client skips the notification when the configured silence
-is on and the document has focus.
+**决策。** 派发前检查配置是否开启聚焦静默，并直接读取 `document.hasFocus()`。
 
-**Consequences.** One predicate, read at decision time. Behaviour follows the setting even
-if it is changed while the app runs.
+**代价。** 只有一个在决策瞬间读取的谓词，运行中修改开关会立刻对下一条通知生效。
 
-### D5 — Pending requests are observed, not claimed
+### D5 — 观察待处理请求，而不是去抢占
 
-**Context.** The waterfalls that carry approvals and questions are claimed by the official
-UI. A listener registered later is never called, so the claim path is unavailable to an
-installed plugin.
+**背景。** 承载授权与提问的 waterfall 会先被官方 UI 认领，后注册的第三方监听永远不会被调用。
 
-**Decision.** Subscribe to `uiSession.sessionStatus`, which the official UI publishes after
-claiming. Arm the grace window on the interaction's `key`; re-read the live snapshot when
-the timer fires; withdraw when the key disappears.
+**决策。** 订阅官方 UI 认领后发布的 `uiSession.sessionStatus`。按交互 `key` 启动宽限计时器；到期时重新读取实时快照；`key` 消失时立即撤回对应通知。
 
-**Consequences.** Notifications survive page refresh and work regardless of bundle order.
-Concurrent requests in one session are limited by what the app exposes: one at a time.
+**代价。** 刷新页面不丢失状态，也不受 bundle 加载顺序影响。单会话并发多个请求时，受限于应用对外只暴露一条，因此每次只提醒一条。
 
-### D6 — Text is computed once on the Host
+### D6 — 文本只在 Host 侧算一次
 
-**Context.** The Client should not fold session events, and the notification body is the
-same regardless of who shows it.
+**背景。** Client 不应该去折叠会话日志事件，同一条回复的通知正文应当在任意展示端保持一致。
 
-**Decision.** The fold and the text pipeline live in `lib/` as pure functions. The Host
-turns a state into the wire value; the Client renders the label and shows it. Markdown is
-stripped — including a code fence left unterminated by an output-limit cut — whitespace
-collapsed, and text longer than 180 code points is cut at the last sentence, clause, or
-space boundary in the final half of the budget, with one `…`.
+**决策。** 状态折叠与纯文本管线作为纯函数放在 `lib/` 中。Host 将状态转为传输值，Client 仅拼接标签并展示。Markdown 清洗会剥离代码块（包括因输出达上限而被截断的未闭合围栏）、标题、标签与链接地址，折叠空白；超过 180 个 Unicode 字符时，在后半段最近的句末、分句或空格边界截断并补一个 `…`。
 
-**Consequences.** The same body for the same reply. The functions are testable with a
-plain Node process, which is why they were extracted from `index.js`.
+**代价。** 同一回复永远产出同一摘要，且核心逻辑不依赖宿主即可用纯 Node 单测覆盖。
 
-### D7 — Zero build, one client file
+### D7 — 零构建、单文件客户端
 
-**Context.** The Client half must be a browser classic script wrapped in
-`window.__ModuleLoader__.load`. The bundler preset that stamps that wrapper is internal to
-the Harness monorepo and not published for third-party use.
+**背景。** Client 侧必须是包裹在 `window.__ModuleLoader__.load` 中的浏览器经典脚本，而生成该包装层的打包预设属于 Harness 内部 monorepo，并未对第三方发布。
 
-**Decision.** Write the wrapper by hand, use `React.createElement`, and take React from the
-browser module table. Do not introduce a bundler, TypeScript, or a `node_modules` tree.
-Host-side pure logic is split into `lib/` because ES modules can import it; the Client stays
-one file because the loader factory cannot import siblings.
+**决策。** 手写 loader 包装层，用 `React.createElement` 并从浏览器模块表获取 React，不引入打包器、TypeScript 或 `node_modules`。Host 侧纯逻辑因为是 ESM 可以拆进 `lib/`，Client 因为 loader 工厂无法 import 同级文件而保持单文件。
 
-**Consequences.** No build step, no dependency to keep current. If the loader contract
-changes, the wrapper is edited by hand. That is the known cost.
+**代价。** 零构建步骤、无依赖升级负担；若将来 loader 契约变化，需要手工修改包装层。
 
-### D8 — Configuration is live and four fields
+### D8 — 四项实时配置
 
-**Context.** Every field is read at the moment of a decision, so the row form can edit the
-plugin while it runs.
+**背景。** 每个配置项都在决策瞬间读取，确保用户在插件行内修改后立即生效。
 
-**Decision.** `Config` declares exactly four volatile fields. The Client receives the same
-volatile references the Host uses and reads them per decision; the form writes through the
-row's own mutation API and never keeps a copy.
+**决策。** `Config` 声明 4 个 `volatile` 字段。Client 拿到与 Host 相同的实时引用按需读取；行内表单直接调用行级 mutation API 写入，不另存副本。
 
-**Consequences.** Edits apply to the next decision. A host view that clears a field falls
-back to the documented default rather than to `undefined`.
+**代价。** 改动立刻作用于下一次决策；若宿主清空某字段，会回退到文档默认值而非 `undefined`。
 
-### D9 — A reference lives exactly as long as the running interval
+### D9 — 会话引用与运行区间等长
 
-**Context.** A retained session reference is what lets the Client read the projection. It
-must be released, but not before the closing turn's frame lands.
+**背景。** Client 必须持有会话引用才能订阅投影，但也必须及时释放，同时不能早于收尾回合的最后一帧到达。
 
-**Decision.** Watch a session from the moment it is seen running until it stops, then
-release after a 400 ms settle window; a turn that starts inside those 400 ms keeps the
-reference. The window is deliberately generous: a background window or IPC jitter can
-deliver the last `dshCue` projection frame well after `running: false`, and a frame that
-lands after the window would be missed. The entry carries one settle timer, cancelled when
-the session runs again, when the entry is released, and on reset or disposal. When watching
-begins mid-turn, exactly one terminal turn — the one already in flight — is excused; later
-turns in the same running interval are announced.
+**决策。** 会话开始运行时持有引用，停止运行后保留 **400 ms** 稳定窗口再释放；若窗口内又重新开始运行则取消释放并继续复用。400 ms 刻意留得较宽裕：后台窗口或 IPC 抖动可能让最后一条 `dshCue` 投影帧晚于 `running: false` 到达，窗口过短会导致漏报。每个观察条目只持有一个 settle 计时器，在重新运行、释放、连接重置或卸载时清理。如果开始观察时会话已在回合中途，仅豁免当前这一个在飞回合，同一运行区间内的后续回合仍正常通知。
 
-**Consequences.** No backfill when a page opens, no missed announcement for the turn that
-follows. References never outlive the running interval by more than 400 ms, which costs one
-retained reference per session that just stopped.
+**代价。** 打开页面时不回补历史，也不漏报后续回合；引用最多比运行区间多存活 400 ms，开销仅为刚结束会话的一条短暂引用。
 
-### D10 — Copy lives beside its realm
+### D10 — 文案留在各自渲染域内
 
-**Context.** Three places hold text: notification labels and form copy in the Client, and
-store metadata in `locale/*.json`.
+**背景。** 文案分布在三处：Client 里的通知标签、Client 里的表单文案，以及 `locale/*.json` 里的商店元数据。
 
-**Decision.** Runtime copy lives in the Client's two tables because the loader factory
-cannot read the locale files; store metadata lives in `locale/*.json` because the Plugin
-Manager reads it without activating the plugin. The interface language is derived once from
-the locale snapshot (`zh`, `zh-CN`, and `zh-Hans` all resolve to Chinese).
+**决策。** 运行时文案放在 Client 的两张表里（loader 工厂读不到 locale JSON）；商店元数据放在 `locale/*.json`（插件管理器不激活插件即可读取）。界面语言统一从 locale 快照推导（`zh`、`zh-CN`、`zh-Hans` 均解析为中文）。
 
-**Consequences.** A wording change touches the place that renders it. There is no shared
-message catalogue, and none is worth inventing for eight strings.
+**代价。** 改措辞需要改对应的渲染处，但为八九条短文案引入共享词库并不划算。
 
-### D11 — The two schema packages stay optional peers
+### D11 — 两个 Schema 包保留为可选 Peer
 
-**Context.** `index.js` imports `@deepseek-ai/schemastery` and `zod` to declare `Config`
-and the projection schemas. The DSH Host provides both at runtime, so the package ships
-neither and has no `node_modules` tree. npm 7 and later install peer dependencies
-automatically, which would place a second copy of each package beside the Host's own; the
-plugin's source could then resolve to the wrong instance, or fail to resolve at all.
+**背景。** `index.js` 导入 `@deepseek-ai/schemastery` 和 `zod` 来声明 `Config` 与投影 Schema。DSH Host 在运行时直接提供这两者，因此本包既不打包它们也没有 `node_modules`。npm 7+ 会默认自动安装非 optional 的 peerDependencies，把第二份副本装进插件目录，从而引发双实例冲突或解析失败。
 
-**Decision.** Keep both entries in `peerDependencies`, so the range the plugin was written
-against stays visible, and mark them `peerDependenciesMeta.optional: true`, so npm never
-installs them on the plugin's behalf. Module resolution is left to the Host.
+**决策。** 在 `peerDependencies` 中保留版本范围以明确契约，同时在 `peerDependenciesMeta` 中标记 `optional: true`，避免 npm 自动安装；模块解析交由 Host 负责。
 
-**Consequences.** The Host half cannot be imported in a bare Node process.
-`test/index.test.js` loads the real `index.js` through a `node:module` loader hook that
-answers those two specifiers with chainable stubs, so the registration is still covered
-without installing anything.
+**代价。** 裸 Node 进程无法直接 `import('./index.js')`。`test/index.test.js` 通过 `node:module` 的 loader hook 用可链式调用的桩替换这两个包，从而在零安装前提下完整覆盖 `index.js` 的真实加载与注册流程。
 
-## Breakage points
+## 易碎面（Harness 侧契约）
 
-Everything below is owned by the Harness, not by this plugin. A change in any of them is a
-reason to re-run the suite and the manual check, not to guess.
+以下接口均归 Harness 所有，而非本插件掌控。任一处变动都需要重跑测试并做一次手工验证，不要靠猜。
 
-| Surface | Used for | If it changes |
+| 接口面 | 用途 | 若发生变更 |
 | --- | --- | --- |
-| `uiSession.sessionStatus` → `running`, `pendingInteraction.key`, `.kind`, `.toolName`, `.questions` | Every pending-request notification | Update `arm`, `reconcile`, and the copy tests. |
-| `sessions.list.byId[].retainedBy.mainView` | Which session is in view, for precise withdrawal | Replace `currentSessionId`. |
-| `sessions.retain` and `session.projections.faceOf('dshCue')` | Reading one session's cue | Replace the watching interval. |
-| `plugins.row.config` slot with key `dsh-cue#dsh-cue` and `form.state` / `form.mutate` | The inline four-option form | The form disappears; notifications keep working by design. |
-| `window.__ModuleLoader__.load` wrapper | Loading the Client at all | Edit the wrapper by hand. |
-| `Notification` constructor, `onclick`, `onclose` | Showing, opening, withdrawing | Re-measure before changing the notification policy. |
+| `uiSession.sessionStatus` → `running`、`pendingInteraction.key` / `.kind` / `.toolName` / `.questions` | 所有待处理请求通知 | 更新 `arm`、`reconcile` 与文案测试。 |
+| `sessions.list.byId[].retainedBy.mainView` | 判断当前正在查看的会话，用于精准撤回 | 替换 `currentSessionId`。 |
+| `sessions.retain` 与 `session.projections.faceOf('dshCue')` | 读取单个会话的 cue 投影 | 替换观察区间逻辑。 |
+| `plugins.row.config` 插槽（key 为 `dsh-cue#dsh-cue`）及 `form.state` / `form.mutate` | 行内四项配置表单 | 表单会消失，但通知核心按设计不受影响。 |
+| `window.__ModuleLoader__.load` 包装层 | 加载客户端代码 | 手工适配包装层。 |
+| `Notification` 构造函数、`onclick`、`onclose` | 展示、跳转与撤回通知 | 调整通知策略前先重新实测。 |
 
-## Tests
+## 测试
 
 ```sh
-npm run check   # syntax check plus node --test
-npm run test    # the suite alone
+npm run check   # 语法检查 + node --test
+npm run test    # 仅运行测试套件
 ```
 
-The suite uses `node:test` only. `lib/` is imported directly by `test/text.test.js` and
-`test/turn.test.js`; the real `client.js` runs inside a `node:vm` sandbox built from fake
-context services, a fake `Notification`, and virtual timers (`test/helpers/client-harness.mjs`),
-and its row form is driven with a minimal React stub by `test/row-config.test.js`. The real
-`index.js` is imported by `test/index.test.js`, with the two optional peers stubbed by a
-`node:module` loader hook.
-`test/manifest.test.js` guards the packaging rules that a future edit could quietly break:
-publishable metadata, a `files` whitelist that ships runtime and docs only, human-readable
-locale titles, a self-contained icon, and a bundle manifest that declares no platform gate,
-no compatibility map, and no `dsh.client.inject`.
+测试套件只使用 Node 内置的 `node:test`：
+- `test/text.test.js` 与 `test/turn.test.js` 直接导入 `lib/`；
+- `test/client.test.js` 在 `node:vm` 沙盒中运行真实的 `client.js`，通过虚拟计时器、假 `Notification` 与上下文服务驱动（`test/helpers/client-harness.mjs`）；
+- `test/row-config.test.js` 用极简 React 桩驱动行内配置表单；
+- `test/index.test.js` 通过 `node:module` loader hook 桩掉两个可选 peer，真实导入并验证 `index.js`；
+- `test/manifest.test.js` 守卫发版与打包规则：可发布元数据、版本号与 `CHANGELOG.md` 一致性、仅含运行时与文档的 `files` 白名单、可读的 locale 标题、自包含 SVG 图标，以及不声明平台门槛、兼容性表与 `dsh.client.inject` 的清单约束。
 
-Still verified by hand, because only a running app can answer them: the rendered icon in
-light and dark themes, the system banner and its permission prompt, the inline form's
-rendered layout, and the click that brings the window forward.
+仍需在运行中的应用里手工验证的部分：浅色/深色主题下的图标效果、macOS 系统横幅与首次权限弹窗、行内表单的实际排版，以及点击通知唤起窗口的行为。
 
-## Deliberate omissions
+## 刻意省略
 
-- `dsh.bundle.platforms`: would refuse installation on every host that was not verified.
-- `dsh.compatibility`: no longer read by the Harness.
-- A separate `docs/DETAIL.md`: each locale points `meta.detail` at its own README, so the
-  detail page follows the interface language without a second copy of the text.
-- A native helper, `osascript`, or a server-side delivery path: all of them lose the app's
-  notification identity or need a second permission grant.
-- Any settings page beyond the row's four fields.
+- `dsh.bundle.platforms`：会在所有未验证宿主上直接拒绝安装。
+- `dsh.compatibility`：Harness 当前已不再读取。
+- 单独的 `docs/DETAIL.md`：各语言 locale 的 `meta.detail` 直接指向对应语言的 README，避免维护第二份重复文案。
+- 原生辅助程序、`osascript` 或服务端推送通道：都会丢失应用自身的通知归属，或需要额外授予权限。
+- 行内四项之外的任何独立设置页。
