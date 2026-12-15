@@ -1,5 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
-  <path d="M11 14a5 5 0 0 1 10 0v4c0 1.8.7 3.4 2 4.5H9c1.3-1.1 2-2.7 2-4.5v-4Z" fill="none" stroke="#4d6bfe" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M14 25.5a2.5 2.5 0 0 0 4 0" fill="none" stroke="#4d6bfe" stroke-width="2.5" stroke-linecap="round"/>
-  <circle cx="27" cy="10" r="3" fill="#4d6bfe"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
+  <defs>
+    <linearGradient id="dsh-cue-pill" x1="6" y1="10" x2="29" y2="29" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6480ff"/>
+      <stop offset="100%" stop-color="#4462f7"/>
+    </linearGradient>
+    <linearGradient id="dsh-cue-dot" x1="25" y1="6" x2="32" y2="13" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#809aff"/>
+      <stop offset="100%" stop-color="#4d6bfe"/>
+    </linearGradient>
+  </defs>
+  <rect x="8.5" y="26.5" width="19" height="4.5" rx="2.25" fill="url(#dsh-cue-pill)" fill-opacity="0.32"/>
+  <path d="M10.5 11H22.48A6.2 6.2 0 0 0 31.47 14.94A6.5 6.5 0 0 1 25.5 24H10.5A6.5 6.5 0 0 1 10.5 11Z" fill="url(#dsh-cue-pill)"/>
+  <circle cx="28.5" cy="9.5" r="4" fill="url(#dsh-cue-dot)"/>
 </svg>

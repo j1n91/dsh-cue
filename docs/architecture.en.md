@@ -2,7 +2,7 @@
 
 [简体中文](architecture.md) · English
 
-Current for dsh-cue `0.1.5`. Notification delivery, click-to-open, the grace window,
+Current for dsh-cue `0.1.6`. Notification delivery, click-to-open, the grace window,
 withdrawal, and inline settings were measured on macOS with DeepSeek Harness `0.3.0-rc.1`;
 the Host / Client contracts and locale lookup here were re-checked against the shipped
 sources of `0.3.0-rc.2`, not retested end to end on rc.2.
@@ -287,8 +287,9 @@ has more than one live notification, pre-watch history never notifies, and every
 terminal turn observed after watch notifies exactly once.
 `test/manifest.test.js` guards the packaging rules that a future edit could quietly break:
 publishable metadata, a `files` whitelist that ships runtime and docs only, human-readable
-locale titles, a self-contained icon, and a bundle manifest that declares no platform gate,
-no compatibility map, and no `dsh.client.inject`.
+locale titles, a self-contained icon, README covers served from GitHub Raw and kept out of
+the npm package, and a bundle manifest that declares no platform gate, no compatibility map,
+and no `dsh.client.inject`.
 
 Still verified by hand, because only a running app can answer them: the rendered icon in
 light and dark themes, the system banner and its permission prompt, the inline form's

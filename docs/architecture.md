@@ -2,7 +2,7 @@
 
 简体中文 · [English](architecture.en.md)
 
-适用于 dsh-cue `0.1.5`。通知发送、点击唤起、宽限、撤回与行内配置在 macOS + DeepSeek Harness
+适用于 dsh-cue `0.1.6`。通知发送、点击唤起、宽限、撤回与行内配置在 macOS + DeepSeek Harness
 `0.3.0-rc.1` 上实机验证；Host / Client 契约与 locale 解析按 `0.3.0-rc.2` 随附源码核对，
 不是在 rc.2 上的完整复测。
 
@@ -173,7 +173,7 @@ npm run test    # 仅运行测试套件
 - `test/dst.test.js` 用固定种子随机交错快照更新、`running` 切换、回合中止/完成、计时器推进与 `connection/reset`，校验单会话至多一条存活通知、watch 前历史不通知、watch 后非豁免终态回合恰好通知一次；
 - `test/row-config.test.js` 用极简 React 桩驱动行内配置表单；
 - `test/index.test.js` 通过 `node:module` loader hook 桩掉两个可选 peer，真实导入并验证 `index.js`；
-- `test/manifest.test.js` 守卫发版与打包规则：可发布元数据、版本号与 `CHANGELOG.md` 一致性、仅含运行时与文档的 `files` 白名单、可读的 locale 标题、自包含 SVG 图标，以及不声明平台门槛、兼容性表与 `dsh.client.inject` 的清单约束。
+- `test/manifest.test.js` 守卫发版与打包规则：可发布元数据、版本号与 `CHANGELOG.md` 一致性、仅含运行时与文档的 `files` 白名单、可读的 locale 标题、自包含 SVG 图标、README 封面图使用 GitHub Raw 路径且不进入 npm 包，以及不声明平台门槛、兼容性表与 `dsh.client.inject` 的清单约束。
 
 仍需在运行中的应用里手工验证的部分：浅色/深色主题下的图标效果、macOS 系统横幅与首次权限弹窗、行内表单的实际排版、发送测试通知按钮的权限反馈与投影缺失提示，以及点击通知唤起窗口的行为。
 

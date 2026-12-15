@@ -4,6 +4,25 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.6] - 2026-12-15
+
+### 变更
+
+- 重绘 `icon.svg`：由描边铃铛改为蓝紫渐变胶囊通知气泡与圆点，保持 36×36 自包含
+  SVG；封面图生成脚本直接内联同一份图标。
+- 重构零依赖封面图生成脚本 `scripts/render-covers.mjs`：改为左右分栏构图（左侧双语
+  标题与三条卖点，右侧 Liquid Glass 通知卡片与插件行内设置卡片），通过 CSS 变量切换
+  浅色/深色主题；保持 1280×680 逻辑视口按 2x 输出 2560×1360 高质量 WebP
+  （`-q 92 -m 6 -sharp_yuv`），浅色版本同步缩小导出 1280×680 的插件详情预览图。
+- 重新导出 4 张双语深浅封面图 `assets/cover-{zh,en}-{light,dark}.webp` 与 2 张
+  插件详情预览图 `docs/preview.webp`、`docs/preview.en.webp`。
+- 运行时通知逻辑、Host/Client 行为、投影格式与配置项均未改动。
+
+### 文档
+
+- 同步中英文架构文档的适用版本号为 `0.1.6`，并补充 `manifest` 测试对 README 封面图
+  GitHub Raw 路径与打包排除的校验说明。
+
 ## [0.1.5] - 2026-12-15
 
 ### 修复
@@ -145,6 +164,7 @@
 
 - 无打包器、无运行时依赖：Host 只用 Harness 自带的包，Client 是单个手写模块。
 
+[0.1.6]: https://github.com/j1n91/dsh-cue/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/j1n91/dsh-cue/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/j1n91/dsh-cue/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/j1n91/dsh-cue/compare/v0.1.2...v0.1.3

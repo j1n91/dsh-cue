@@ -1,11 +1,11 @@
 /**
  * Render the four README cover images (zh/en x light/dark) with zero npm dependencies.
  *
- * Visual references sampled before this rewrite:
- *   - deepseek.com / deepseek.com/harness: #f9f8f8 / #1e232c surfaces, #4d6bfe cold indigo,
- *     1px borders, micro-grid canvas, pill buttons, translucent cards and blur glass.
- *   - apple.com.cn/os: SF Pro / PingFang typography, #0071e3 accent family, generous spacing,
- *     rounded glass surfaces and saturate(180%) backdrop filters.
+ * Visual language:
+ *   - deepseek.com/harness: pure architectural surfaces (#fbfbfd / #090b10), cold indigo (#4d6bfe),
+ *     restraint, clean negative space, zero decorative noise.
+ *   - apple.com.cn/os: Liquid Glass translucent notifications over a soft luminous color field,
+ *     crisp 1px specular glass rims, effortless keynote typography.
  *
  * Chrome renders a 1280x680 logical scene at deviceScaleFactor 2 (2560x1360 physical pixels).
  * Cover files live under assets/, deliberately outside package.json's files whitelist.
@@ -28,16 +28,31 @@ const HEIGHT = 680
 const SCALE = 2
 const NL = String.fromCharCode(10)
 
+const RAW_ICON = fs.readFileSync(path.join(ROOT, 'icon.svg'), 'utf8').trim()
+const iconAt = (size, suffix) => RAW_ICON
+  .replace(/width="36"\s+height="36"/, `width="${size}" height="${size}"`)
+  .replaceAll('dsh-cue-pill', `dsh-cue-pill-${suffix}`)
+  .replaceAll('dsh-cue-dot', `dsh-cue-dot-${suffix}`)
+
+const HOST_GLYPH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M7.5 8.5L11.5 12L7.5 15.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 15.5H17" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-opacity="0.55"/></svg>'
+
 const COPY = {
   zh: {
-    appName: '访达',
-    menus: ['文件', '编辑', '显示', '前往', '窗口', '帮助'],
-    app: '原生通知',
+    htmlLang: 'zh-CN',
+    eyebrow: 'DeepSeek Harness · macOS',
+    headline: '原生系统通知，不加界面。',
+    subhead: '会话结束或等你处理时，发一条 macOS 通知。',
+    traits: [
+      ['通知是状态，不是消息流', '每个会话只留一条，新结果直接替换旧通知'],
+      ['默认不打扰', '窗口聚焦时静默，授权与提问有 1.2 秒宽限'],
+      ['四项配置就在行内', '不做角标、提示音或历史面板，打开插件行直接改'],
+    ],
+    notifications: [
+      ['重构导出模块 · 已完成', '已拆分流式写入逻辑，全部单元测试通过，未改动公开接口。'],
+      ['依赖升级 · 等待回答', '是否连同主版本一并升级？'],
+    ],
+    cardTitle: '原生通知',
     package: 'dsh-cue',
-    firstTitle: '修复构建 · 已完成',
-    firstBody: '已修复构建脚本并补上回归测试，产物未改动。',
-    secondTitle: '发布脚本 · 等待回答',
-    secondBody: '是否确认发布 v0.1.5？',
     rows: [
       ['窗口聚焦时保持安静', '窗口在前台时跳过通知', 'switch', true],
       ['授权与提问的延迟（毫秒）', '宽限期内已处理则不再出现', 'value', '1200'],
@@ -48,14 +63,21 @@ const COPY = {
     testStatus: '已发送测试通知',
   },
   en: {
-    appName: 'Finder',
-    menus: ['File', 'Edit', 'View', 'Go', 'Window', 'Help'],
-    app: 'Native notifications',
+    htmlLang: 'en',
+    eyebrow: 'DeepSeek Harness · macOS',
+    headline: 'Native macOS alerts.<br>No extra UI.',
+    subhead: 'One system notification when a turn finishes or waits for you.',
+    traits: [
+      ['State, not a feed', 'One active alert per session — new results replace the old one'],
+      ['Quiet by default', 'Silent while focused; 1.2 s grace for approvals and questions'],
+      ['Inline settings only', 'No badges, sounds, or history panel — just four row controls'],
+    ],
+    notifications: [
+      ['Refactor export module · Finished', 'Split the streaming writer into a helper; all unit tests pass with no API changes.'],
+      ['Upgrade dependencies · Answer needed', 'Include major version bumps?'],
+    ],
+    cardTitle: 'Native notifications',
     package: 'dsh-cue',
-    firstTitle: 'Fix the build · Finished',
-    firstBody: 'Fixed the build script and added a regression test; package output is unchanged.',
-    secondTitle: 'Release script · Answer needed',
-    secondBody: 'Confirm publishing v0.1.5?',
     rows: [
       ['Stay quiet while focused', 'Skip notifications while the window is in front', 'switch', true],
       ['Approval and question delay (ms)', 'Requests handled inside the window stay silent', 'value', '1200'],
@@ -67,126 +89,528 @@ const COPY = {
   },
 }
 
-const ICON = '<svg viewBox="0 0 36 36" aria-hidden="true"><path d="M11 14a5 5 0 0 1 10 0v4c0 1.8.7 3.4 2 4.5H9c1.3-1.1 2-2.7 2-4.5v-4Z" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 25.5a2.5 2.5 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="27" cy="10" r="3" fill="currentColor"/></svg>'
-const WIFI = '<svg class="status-icon" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 10.2a11 11 0 0 1 15 0M7.6 13.6a6.6 6.6 0 0 1 8.8 0M10.5 17a2.3 2.3 0 0 1 3 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="19.7" r="1.15" fill="currentColor"/></svg>'
-const BATTERY = '<svg class="status-icon" width="22" height="12" viewBox="0 0 24 12" aria-hidden="true"><rect x="1" y="2" width="18" height="8" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="3" y="4" width="12.5" height="4" rx="1" fill="currentColor"/><path d="M21 4.6v2.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>'
+const STYLE = `
+:root {
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Hiragino Sans GB", "PingFang SC", sans-serif;
+  --font-text: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Hiragino Sans GB", "PingFang SC", sans-serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, monospace;
+}
 
-const STYLE = [
-  '* { box-sizing: border-box; }',
-  'html, body { margin: 0; width: 1280px; height: 680px; overflow: hidden; }',
-  'body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Inter", sans-serif; }',
-  'body.light {',
-  '  --ink-1: #1e232c; --ink-2: #5b6472; --ink-3: #8791a0;',
-  '  --ink-notify-title: #141820; --ink-notify-body: #252a34;',
-  '  --canvas: radial-gradient(760px 500px at 78% -8%, rgba(176,203,255,0.34) 0%, rgba(176,203,255,0) 66%), radial-gradient(720px 520px at 102% 96%, rgba(194,224,255,0.38) 0%, rgba(194,224,255,0) 68%), radial-gradient(640px 460px at 0% 100%, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0) 66%), linear-gradient(135deg, #f9fafb 0%, #f1f4f9 55%, #e9eef7 100%);',
-  '  --grid-line: rgba(30,35,44,0.045);',
-  '  --card-bg: linear-gradient(180deg, rgba(255,255,255,0.78), rgba(250,252,255,0.58)); --card-border: rgba(30,35,44,0.10);',
-  '  --card-shadow: 0 1px 2px rgba(20,30,50,0.04), 0 12px 30px rgba(20,30,50,0.075), inset 0 1px 0 rgba(255,255,255,0.92);',
-  '  --hairline: rgba(30,35,44,0.085); --switch-on: #4d6bfe; --switch-off: rgba(30,35,44,0.16);',
-  '  --input-bg: rgba(255,255,255,0.55); --input-border: rgba(30,35,44,0.12); --button-bg: rgba(255,255,255,0.50); --button-border: rgba(30,35,44,0.16);',
-  '  --glass-bg: linear-gradient(180deg, rgba(255,255,255,0.76), rgba(242,247,253,0.55)); --glass-border: rgba(255,255,255,0.74);',
-  '  --glass-highlight: rgba(255,255,255,0.98); --glass-refract: rgba(15,23,42,0.08); --glass-sheen: linear-gradient(180deg, rgba(255,255,255,0.24), rgba(255,255,255,0) 42%);',
-  '  --glass-shadow: 0 1px 1.5px rgba(15,23,42,0.06), 0 10px 24px rgba(15,23,42,0.11), 0 28px 56px rgba(15,23,42,0.12), inset 0 1px 0 var(--glass-highlight), inset 0 -1px 0 var(--glass-refract);',
-  '  --icon-bg: linear-gradient(180deg, rgba(255,255,255,0.92), rgba(227,235,245,0.86)); --icon-border: rgba(30,35,44,0.09); --icon-ink: #2a3340;',
-  '  --accent: #4d6bfe; --accent-soft: rgba(77,107,254,0.10);',
-  '}',
-  'body.dark {',
-  '  --ink-1: #f2f5fa; --ink-2: #aab4c4; --ink-3: #8e9aaf;',
-  '  --ink-notify-title: #f7f9fd; --ink-notify-body: #eef2f8;',
-  '  --canvas: radial-gradient(780px 540px at 82% -10%, rgba(77,107,254,0.16) 0%, rgba(77,107,254,0) 66%), radial-gradient(720px 520px at 104% 96%, rgba(80,130,200,0.12) 0%, rgba(80,130,200,0) 68%), radial-gradient(560px 420px at 0% 100%, rgba(4,7,12,0.92) 0%, rgba(4,7,12,0) 68%), linear-gradient(135deg, #111722 0%, #0c111a 52%, #080b11 100%);',
-  '  --grid-line: rgba(255,255,255,0.045);',
-  '  --card-bg: linear-gradient(180deg, rgba(31,37,50,0.72), rgba(20,25,36,0.64)); --card-border: rgba(255,255,255,0.12);',
-  '  --card-shadow: 0 1px 2px rgba(0,0,0,0.35), 0 16px 36px rgba(0,0,0,0.30), inset 0 1px 0 rgba(255,255,255,0.08);',
-  '  --hairline: rgba(255,255,255,0.09); --switch-on: #6d84ff; --switch-off: rgba(255,255,255,0.16);',
-  '  --input-bg: rgba(255,255,255,0.055); --input-border: rgba(255,255,255,0.13); --button-bg: rgba(255,255,255,0.055); --button-border: rgba(255,255,255,0.16);',
-  '  --glass-bg: linear-gradient(180deg, rgba(46,55,74,0.68), rgba(20,26,38,0.63)); --glass-border: rgba(255,255,255,0.15);',
-  '  --glass-highlight: rgba(255,255,255,0.22); --glass-refract: rgba(0,0,0,0.55); --glass-sheen: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0) 46%);',
-  '  --glass-shadow: 0 1px 2px rgba(0,0,0,0.45), 0 14px 34px rgba(0,0,0,0.36), 0 34px 70px rgba(0,0,0,0.36), inset 0 1px 0 var(--glass-highlight), inset 0 -1px 0 var(--glass-refract);',
-  '  --icon-bg: linear-gradient(180deg, rgba(255,255,255,0.13), rgba(255,255,255,0.05)); --icon-border: rgba(255,255,255,0.12); --icon-ink: #e8eef7;',
-  '  --accent: #6d84ff; --accent-soft: rgba(109,132,255,0.14);',
-  '}',
-  '.scene { position: relative; width: 1280px; height: 680px; overflow: hidden; background: var(--canvas); color: var(--ink-1); }',
-  '.grid { position: absolute; inset: 0; z-index: 1; pointer-events: none; background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px); background-size: 36px 36px; -webkit-mask-image: radial-gradient(ellipse 78% 72% at 50% 46%, #000 18%, transparent 100%); mask-image: radial-gradient(ellipse 78% 72% at 50% 46%, #000 18%, transparent 100%); }',
-  '.menubar { position: absolute; left: 0; right: 0; top: 0; height: 32px; z-index: 6; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; font-size: 11px; background: transparent; }',
-  '.menus, .status { display: flex; align-items: center; }',
-  '.menus { gap: 16px; }',
-  '.menus .app-name { color: var(--ink-1); font-weight: 600; letter-spacing: -0.01em; }',
-  '.menus span:not(.app-name) { color: var(--ink-2); opacity: 0.86; }',
-  '.status { gap: 9px; color: var(--ink-2); }',
-  '.status-icon { display: block; opacity: 0.92; }',
-  '.clock { margin-left: 2px; font-size: 11.5px; font-weight: 500; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; color: var(--ink-1); }',
-  '.config-card { position: absolute; left: 64px; top: 174px; width: 404px; z-index: 3; padding: 15px 17px 14px; border-radius: 22px; background: var(--card-bg); border: 1px solid var(--card-border); box-shadow: var(--card-shadow); -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%); }',
-  '.card-head { display: flex; align-items: center; gap: 10px; padding-bottom: 11px; border-bottom: 1px solid var(--hairline); }',
-  '.app-icon { flex: none; display: grid; place-items: center; border: 1px solid var(--icon-border); background: var(--icon-bg); color: var(--icon-ink); box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.55); }',
-  'body.dark .app-icon { box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.12); }',
-  '.app-icon.small { width: 30px; height: 30px; border-radius: 9px; background: var(--accent-soft); border-color: var(--card-border); color: var(--accent); }',
-  '.app-icon.small svg { width: 19px; height: 19px; }',
-  '.card-titles { flex: 1; min-width: 0; }',
-  '.card-title { font-size: 14px; font-weight: 600; line-height: 1.25; letter-spacing: -0.02em; color: var(--ink-1); }',
-  '.card-package { margin-top: 1px; font-size: 10px; color: var(--ink-3); letter-spacing: 0.005em; }',
-  '.switch { position: relative; flex: none; width: 33px; height: 19px; border-radius: 999px; background: var(--switch-off); }',
-  '.switch.on { background: var(--switch-on); }',
-  '.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.22); }',
-  '.switch.on::after { transform: translateX(14px); }',
-  '.rows { display: grid; gap: 10px; padding: 12px 0 11px; }',
-  '.row { display: flex; align-items: center; justify-content: space-between; gap: 18px; }',
-  '.row-copy { min-width: 0; }',
-  '.row-label { font-size: 12px; font-weight: 600; line-height: 1.32; letter-spacing: -0.012em; color: var(--ink-1); }',
-  '.row-hint { margin-top: 2px; font-size: 10.2px; line-height: 1.36; color: var(--ink-2); letter-spacing: -0.002em; }',
-  '.value-input { flex: none; width: 64px; height: 24px; border-radius: 8px; border: 1px solid var(--input-border); background: var(--input-bg); display: grid; place-items: center; font-size: 11.5px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink-1); }',
-  '.test-row { display: flex; align-items: center; gap: 10px; padding-top: 11px; border-top: 1px solid var(--hairline); }',
-  '.test-button { height: 26px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--button-border); background: var(--button-bg); display: inline-flex; align-items: center; font-size: 10.5px; font-weight: 500; letter-spacing: -0.005em; color: var(--ink-1); }',
-  '.test-status { font-size: 10.5px; color: var(--ink-3); }',
-  '.notifications { position: absolute; right: 44px; top: 56px; width: 366px; z-index: 5; display: flex; flex-direction: column; gap: 14px; }',
-  '.banner { position: relative; width: 366px; display: flex; align-items: flex-start; gap: 11px; padding: 13px 14px 14px; border-radius: 23px; background: var(--glass-bg); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: blur(28px) saturate(180%); backdrop-filter: blur(28px) saturate(180%); }',
-  '.banner::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--glass-sheen); pointer-events: none; }',
-  '.banner > * { position: relative; z-index: 1; }',
-  '.banner-icon { width: 38px; height: 38px; border-radius: 12px; }',
-  '.banner-icon svg { width: 22px; height: 22px; }',
-  '.banner-main { flex: 1; min-width: 0; padding-top: 0.5px; }',
-  '.banner-title { font-size: 14.5px; font-weight: 600; line-height: 1.28; letter-spacing: -0.02em; color: var(--ink-notify-title); overflow-wrap: anywhere; }',
-  '.banner-body { margin-top: 4px; font-size: 12.5px; line-height: 1.42; color: var(--ink-notify-body); letter-spacing: -0.004em; overflow-wrap: anywhere; }',
-].join(NL)
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 1280px;
+  height: 680px;
+  overflow: hidden;
+  font-family: var(--font-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+.stage {
+  position: relative;
+  width: 1280px;
+  height: 680px;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* =====================================================================
+   LIGHT THEME — APPLE SILK ALABASTER + LIQUID GLASS
+   ===================================================================== */
+.stage[data-theme="light"] {
+  --bg-base: #fbfbfd;
+  --bg-field:
+    radial-gradient(640px 460px at 88% 14%, rgba(168, 198, 255, 0.52), transparent 68%),
+    radial-gradient(560px 420px at 66% 32%, rgba(214, 224, 255, 0.45), transparent 68%),
+    radial-gradient(680px 500px at 92% 86%, rgba(196, 228, 255, 0.42), transparent 70%),
+    linear-gradient(180deg, #fcfcfd 0%, #f5f6fa 100%);
+
+  --accent: #4d6bfe;
+  --accent-soft: rgba(77, 107, 254, 0.08);
+  --accent-border: rgba(77, 107, 254, 0.14);
+
+  --text-primary: #1d1d1f;
+  --text-secondary: #515866;
+  --text-muted: #868e9c;
+
+  --card-bg: rgba(255, 255, 255, 0.86);
+  --card-border: rgba(255, 255, 255, 0.96);
+  --card-outer-ring: rgba(15, 23, 42, 0.068);
+  --card-inner-rim: rgba(255, 255, 255, 0.98);
+  --card-divider: rgba(15, 23, 42, 0.06);
+  --card-shadow:
+    0 24px 56px -20px rgba(15, 23, 42, 0.11),
+    0 4px 14px -4px rgba(15, 23, 42, 0.045);
+
+  --toggle-off: #d7dde8;
+  --toggle-on: #4d6bfe;
+
+  --input-bg: rgba(255, 255, 255, 0.95);
+  --input-border: rgba(15, 23, 42, 0.10);
+  --btn-bg: rgba(255, 255, 255, 0.96);
+  --btn-border: rgba(15, 23, 42, 0.11);
+  --btn-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --btn-text: #1d1d1f;
+
+  /* True Liquid Glass: luminous frosted translucency + crisp specular rim */
+  --notif-bg: rgba(255, 255, 255, 0.64);
+  --notif-border: rgba(255, 255, 255, 0.92);
+  --notif-outer-ring: rgba(15, 23, 42, 0.065);
+  --notif-inner-top: rgba(255, 255, 255, 0.98);
+  --notif-inner-bottom: rgba(77, 107, 254, 0.08);
+  --notif-shadow:
+    0 18px 40px -14px rgba(24, 42, 84, 0.14),
+    0 4px 12px -3px rgba(15, 23, 42, 0.05);
+  --notif-title: #16181d;
+  --notif-body: #3c4454;
+
+  --host-tile-bg: linear-gradient(180deg, #ffffff 0%, #eef2f9 100%);
+  --host-tile-border: rgba(15, 23, 42, 0.08);
+  --host-tile-fg: #3b4454;
+}
+
+/* =====================================================================
+   DARK THEME — DEEP OBSIDIAN + SAPPHIRE LIQUID GLASS
+   ===================================================================== */
+.stage[data-theme="dark"] {
+  --bg-base: #080a0f;
+  --bg-field:
+    radial-gradient(660px 460px at 88% 14%, rgba(77, 107, 254, 0.28), transparent 64%),
+    radial-gradient(540px 400px at 66% 30%, rgba(52, 92, 214, 0.16), transparent 66%),
+    radial-gradient(640px 460px at 94% 88%, rgba(45, 118, 224, 0.14), transparent 68%),
+    linear-gradient(180deg, #0b0e15 0%, #07090e 100%);
+
+  --accent: #6c84ff;
+  --accent-soft: rgba(108, 132, 255, 0.12);
+  --accent-border: rgba(108, 132, 255, 0.22);
+
+  --text-primary: #f5f7fb;
+  --text-secondary: #a1acbf;
+  --text-muted: #6c778b;
+
+  --card-bg: rgba(24, 28, 38, 0.80);
+  --card-border: rgba(255, 255, 255, 0.11);
+  --card-outer-ring: rgba(0, 0, 0, 0.48);
+  --card-inner-rim: rgba(255, 255, 255, 0.09);
+  --card-divider: rgba(255, 255, 255, 0.07);
+  --card-shadow:
+    0 28px 64px -18px rgba(0, 0, 0, 0.68),
+    0 6px 18px -6px rgba(0, 0, 0, 0.36);
+
+  --toggle-off: #353e4e;
+  --toggle-on: #667fff;
+
+  --input-bg: rgba(11, 14, 21, 0.72);
+  --input-border: rgba(255, 255, 255, 0.11);
+  --btn-bg: rgba(255, 255, 255, 0.06);
+  --btn-border: rgba(255, 255, 255, 0.13);
+  --btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --btn-text: #eef1f8;
+
+  /* True Liquid Glass (Dark): deep frosted refraction, zero plastic white band */
+  --notif-bg: rgba(34, 42, 60, 0.56);
+  --notif-border: rgba(255, 255, 255, 0.20);
+  --notif-outer-ring: rgba(0, 0, 0, 0.46);
+  --notif-inner-top: rgba(255, 255, 255, 0.24);
+  --notif-inner-bottom: rgba(120, 152, 255, 0.12);
+  --notif-shadow:
+    0 20px 44px -14px rgba(0, 0, 0, 0.62),
+    0 4px 12px -3px rgba(0, 0, 0, 0.34);
+  --notif-title: #f6f8fc;
+  --notif-body: #ccd6e6;
+
+  --host-tile-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.06));
+  --host-tile-border: rgba(255, 255, 255, 0.14);
+  --host-tile-fg: #dce4f2;
+}
+
+.stage-bg {
+  position: absolute;
+  inset: 0;
+  background-color: var(--bg-base);
+  background-image: var(--bg-field);
+}
+
+/* =====================================================================
+   LEFT COLUMN — APPLE × DEEPSEEK EDITORIAL HERO
+   ===================================================================== */
+.brand-col {
+  position: absolute;
+  left: 72px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 468px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  z-index: 2;
+}
+
+.brand-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.brand-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.brand-name {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+
+.brand-eyebrow {
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--text-muted);
+}
+
+.brand-headline {
+  font-family: var(--font-display);
+  font-size: 36px;
+  font-weight: 600;
+  letter-spacing: -0.032em;
+  line-height: 1.18;
+  color: var(--text-primary);
+  margin-bottom: 12px;
+}
+
+.stage[data-lang="en"] .brand-headline {
+  font-size: 38px;
+  line-height: 1.12;
+  letter-spacing: -0.036em;
+}
+
+.brand-subhead {
+  font-size: 16.5px;
+  font-weight: 400;
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+  color: var(--text-secondary);
+  margin-bottom: 34px;
+}
+
+.brand-traits {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.brand-traits li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.trait-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  color: var(--text-primary);
+}
+
+.trait-desc {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+/* =====================================================================
+   RIGHT COLUMN — BALANCED DSH SETTINGS + LIQUID GLASS NOTIFICATIONS
+   ===================================================================== */
+.settings-card,
+.notif-stack {
+  font-family: var(--font-ui);
+}
+
+.settings-card {
+  position: absolute;
+  left: 604px;
+  top: 230px;
+  width: 532px;
+  padding: 22px 24px 18px;
+  border-radius: 24px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  box-shadow:
+    0 0 0 1px var(--card-outer-ring),
+    var(--card-shadow),
+    inset 0 1px 0 var(--card-inner-rim);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  backdrop-filter: blur(28px) saturate(170%);
+  z-index: 2;
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--card-divider);
+}
+
+.settings-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.plugin-icon-slot {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.settings-header-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.28;
+  color: var(--text-primary);
+}
+
+.settings-header-sub {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 11px 0;
+}
+
+.setting-copy { min-width: 0; }
+
+.setting-title {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.32;
+  color: var(--text-primary);
+}
+
+.setting-desc {
+  font-size: 12px;
+  line-height: 1.38;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
+.toggle {
+  position: relative;
+  width: 40px;
+  height: 23px;
+  border-radius: 999px;
+  background: var(--toggle-off);
+  flex-shrink: 0;
+}
+
+.toggle::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2.5px rgba(0, 0, 0, 0.22);
+}
+
+.toggle.on {
+  background: var(--toggle-on);
+}
+
+.toggle.on::after {
+  left: auto;
+  right: 2px;
+}
+
+.num-pill {
+  min-width: 68px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 8px;
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.settings-footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-top: 14px;
+  margin-top: 4px;
+  border-top: 1px solid var(--card-divider);
+}
+
+.btn-capsule {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--btn-bg);
+  border: 1px solid var(--btn-border);
+  box-shadow: var(--btn-shadow);
+  color: var(--btn-text);
+  font-size: 12.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.test-status {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.notif-stack {
+  position: absolute;
+  right: 52px;
+  top: 44px;
+  width: 416px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  z-index: 4;
+}
+
+.notif-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 18px;
+  min-height: 76px;
+  border-radius: 23px;
+  background: var(--notif-bg);
+  border: 1px solid var(--notif-border);
+  box-shadow:
+    0 0 0 1px var(--notif-outer-ring),
+    var(--notif-shadow),
+    inset 0 1px 0 var(--notif-inner-top),
+    inset 0 -1px 0 var(--notif-inner-bottom);
+  -webkit-backdrop-filter: blur(36px) saturate(200%);
+  backdrop-filter: blur(36px) saturate(200%);
+}
+
+.host-tile {
+  width: 38px;
+  height: 38px;
+  border-radius: 10.5px;
+  background: var(--host-tile-bg);
+  border: 1px solid var(--host-tile-border);
+  color: var(--host-tile-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.notif-content { min-width: 0; flex: 1; }
+
+.notif-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--notif-title);
+  letter-spacing: -0.014em;
+}
+
+.notif-body {
+  font-size: 13px;
+  line-height: 1.44;
+  color: var(--notif-body);
+  margin-top: 3px;
+}
+`
 
 function html(lang, theme) {
   const copy = COPY[lang]
-  const menus = copy.menus.map((item) => '<span>' + item + '</span>').join('')
-  const rows = copy.rows.map(([label, hint, control, value]) => {
-    const controlHtml = control === 'value'
-      ? '<div class="value-input">' + value + '</div>'
-      : '<div class="switch' + (value === true ? ' on' : '') + '"></div>'
-    return '<div class="row"><div class="row-copy"><div class="row-label">' + label + '</div><div class="row-hint">' + hint + '</div></div>' + controlHtml + '</div>'
-  }).join('')
-  const banner = (kind, title, body) => [
-    '<div class="banner ' + kind + '">',
-    '  <div class="app-icon banner-icon">' + ICON + '</div>',
-    '  <div class="banner-main">',
-    '    <div class="banner-title">' + title + '</div>',
-    '    <div class="banner-body">' + body + '</div>',
-    '  </div>',
-    '</div>',
-  ].join(NL)
+  const traits = copy.traits
+    .map(([title, desc]) => `<li><span class="trait-title">${title}</span><span class="trait-desc">${desc}</span></li>`)
+    .join('')
+  const notifications = copy.notifications
+    .map(([title, body]) => [
+      '<article class="notif-card">',
+      `  <div class="host-tile" aria-hidden="true">${HOST_GLYPH}</div>`,
+      '  <div class="notif-content">',
+      `    <div class="notif-title">${title}</div>`,
+      `    <div class="notif-body">${body}</div>`,
+      '  </div>',
+      '</article>',
+    ].join(NL))
+    .join(NL)
+  const rows = copy.rows
+    .map(([title, desc, control, value]) => {
+      const controlHtml = control === 'value'
+        ? `<div class="num-pill">${value}</div>`
+        : `<div class="toggle${value === true ? ' on' : ''}" aria-hidden="true"></div>`
+      return `<div class="setting-row"><div class="setting-copy"><div class="setting-title">${title}</div><div class="setting-desc">${desc}</div></div>${controlHtml}</div>`
+    })
+    .join(NL)
+
   return [
     '<!doctype html>',
-    '<html lang="' + lang + '">',
-    '<head><meta charset="utf-8"><style>' + STYLE + '</style></head>',
-    '<body class="' + theme + '">',
-    '<div class="scene">',
-    '  <div class="grid"></div>',
-    '  <div class="menubar">',
-    '    <div class="menus"><span class="app-name">' + copy.appName + '</span>' + menus + '</div>',
-    '    <div class="status">' + WIFI + BATTERY + '<span class="clock">14:32</span></div>',
-    '  </div>',
-    '  <div class="config-card">',
-    '    <div class="card-head"><div class="app-icon small">' + ICON + '</div><div class="card-titles"><div class="card-title">' + copy.app + '</div><div class="card-package">' + copy.package + '</div></div><div class="switch on"></div></div>',
-    '    <div class="rows">' + rows + '</div>',
-    '    <div class="test-row"><div class="test-button">' + copy.testButton + '</div><div class="test-status">' + copy.testStatus + '</div></div>',
-    '  </div>',
-    '  <div class="notifications">',
-    banner('first', copy.firstTitle, copy.firstBody),
-    banner('second', copy.secondTitle, copy.secondBody),
-    '  </div>',
-    '</div>',
+    `<html lang="${copy.htmlLang}">`,
+    `<head><meta charset="utf-8"><style>${STYLE}</style></head>`,
+    '<body>',
+    `<main class="stage" data-theme="${theme}" data-lang="${lang}">`,
+    '  <div class="stage-bg"></div>',
+    '  <section class="brand-col">',
+    `    <div class="brand-top">${iconAt(42, 'hero')}<div class="brand-meta"><span class="brand-name">${copy.package}</span><span class="brand-eyebrow">${copy.eyebrow}</span></div></div>`,
+    `    <h1 class="brand-headline">${copy.headline}</h1>`,
+    `    <p class="brand-subhead">${copy.subhead}</p>`,
+    `    <ul class="brand-traits">${traits}</ul>`,
+    '  </section>',
+    `  <section class="notif-stack" aria-label="macOS native notifications">${notifications}</section>`,
+    '  <section class="settings-card" aria-label="Inline plugin settings">',
+    '    <div class="settings-header">',
+    `      <div class="settings-header-left"><div class="plugin-icon-slot" aria-hidden="true">${iconAt(22, 'card')}</div><div><div class="settings-header-title">${copy.cardTitle}</div><div class="settings-header-sub">${copy.package}</div></div></div>`,
+    '      <div class="toggle on" aria-hidden="true"></div>',
+    '    </div>',
+    `    <div class="settings-list">${rows}</div>`,
+    `    <div class="settings-footer"><div class="btn-capsule">${copy.testButton}</div><div class="test-status">${copy.testStatus}</div></div>`,
+    '  </section>',
+    '</main>',
     '</body>',
     '</html>',
   ].join(NL)
@@ -198,17 +622,17 @@ fs.mkdirSync(assets, { recursive: true })
 try {
   for (const lang of ['zh', 'en']) {
     for (const theme of ['light', 'dark']) {
-      const htmlPath = path.join(tempDir, lang + '-' + theme + '.html')
-      const pngPath = path.join(tempDir, lang + '-' + theme + '.png')
-      const outPath = path.join(assets, 'cover-' + lang + '-' + theme + '.webp')
+      const htmlPath = path.join(tempDir, `${lang}-${theme}.html`)
+      const pngPath = path.join(tempDir, `${lang}-${theme}.png`)
+      const outPath = path.join(assets, `cover-${lang}-${theme}.webp`)
       fs.writeFileSync(htmlPath, html(lang, theme))
       execFileSync(CHROME, [
         '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
         '--hide-scrollbars', '--no-first-run', '--force-color-profile=srgb',
-        '--force-device-scale-factor=' + SCALE,
-        '--window-size=' + WIDTH + ',' + HEIGHT,
-        '--user-data-dir=' + path.join(tempDir, 'profile'),
-        '--screenshot=' + pngPath, 'file://' + htmlPath,
+        `--force-device-scale-factor=${SCALE}`,
+        `--window-size=${WIDTH},${HEIGHT}`,
+        `--user-data-dir=${path.join(tempDir, 'profile')}`,
+        `--screenshot=${pngPath}`, `file://${htmlPath}`,
       ], { stdio: 'ignore' })
       execFileSync('cwebp', ['-quiet', '-q', '92', '-m', '6', '-sharp_yuv', pngPath, '-o', outPath])
       process.stdout.write(path.relative(ROOT, outPath) + NL)
