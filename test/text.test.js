@@ -11,6 +11,13 @@ test('removes Markdown syntax and collapses whitespace', () => {
   assert.equal(plainText(undefined), '')
 })
 
+test('keeps intraword double underscores in identifiers while removing real bold', () => {
+  assert.equal(plainText('snake__case__name'), 'snake__case__name')
+  assert.equal(plainText('prefix__bold__suffix and __real__'), 'prefix__bold__suffix and real')
+  assert.equal(plainText('(`__init__`)'), '(__init__)')
+  assert.equal(plainText('__bold__ and **strong**'), 'bold and strong')
+})
+
 test('drops code blocks entirely', () => {
   assert.equal(plainText('```js\nconst a = 1\n```'), '')
   assert.equal(plainText('~~~\nnoise\n~~~'), '')
@@ -58,6 +65,11 @@ test('prefers a sentence boundary in English text', () => {
   assert.equal(cut.endsWith('…'), true)
   assert.equal(cut.endsWith('.…'), false)
   assert.equal(cut.includes('lazy dog'), true)
+})
+
+test('prefers an earlier sentence end over a later space in the second half', () => {
+  const text = `${'A'.repeat(95)}. ${'word '.repeat(40)}`
+  assert.equal(excerpt(text), `${'A'.repeat(95)}…`)
 })
 
 test('falls back to a hard cut when no late boundary exists', () => {

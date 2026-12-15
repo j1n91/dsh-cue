@@ -122,13 +122,26 @@ test('the icon is a self-contained 36×36 SVG', () => {
   assert.doesNotMatch(svg, /<text|<image|<style|on[a-z]+=/)
 })
 
-test('the README preview images resolve inside the package', () => {
+test('the README cover images use GitHub Raw URLs and stay out of the npm package', () => {
+  const raw = 'https://raw.githubusercontent.com/j1n91/dsh-cue/main/'
+  const packaged = (file) => manifest.files.some((entry) => (
+    entry === file || file.startsWith(`${entry.replace(/\/$/, '')}/`)
+  ))
   for (const doc of ['README.md', 'README.en.md']) {
-    const images = [...read(doc).matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)].map((match) => match[1])
-    assert.equal(images.length, 1, `${doc} carries one preview image`)
-    for (const image of images) {
-      assert.equal(image.startsWith('http'), false, `${doc} uses a packaged image`)
-      assert.equal(exists(image), true, `${doc} -> ${image}`)
+    const picture = /<picture>([\s\S]*?)<\/picture>/.exec(read(doc))
+    assert.notEqual(picture, null, `${doc} carries a picture block`)
+    const dark = [...picture[1].matchAll(/<source\b[^>]*\bmedia="\(prefers-color-scheme:\s*dark\)"[^>]*\bsrcset="([^"]+)"/g)]
+      .map((match) => match[1])
+    const light = /<img\b[^>]*\bsrc="([^"]+)"/.exec(picture[1])?.[1]
+    assert.equal(dark.length, 1, `${doc} declares one dark-theme source`)
+    assert.notEqual(light, undefined, `${doc} declares one light-theme image`)
+    const images = [...dark, light]
+    for (const url of images) {
+      assert.equal(url.startsWith(raw), true, `${doc} uses the GitHub Raw cover URL: ${url}`)
+      const local = url.slice(raw.length)
+      assert.equal(local.startsWith('assets/'), true, `${doc} points at a local cover asset`)
+      assert.equal(exists(local), true, `${doc} -> ${local} exists in the repository`)
+      assert.equal(packaged(local), false, `${local} is kept out of the npm package`)
     }
   }
 })

@@ -3,8 +3,9 @@
  *
  * The notification logic decides nothing about the turn: it reads finished values (the cue
  * projection the Session list carries for turn outcomes, the shared pending-interaction
- * table for approvals and questions), then dispatches, silences, withdraws, and opens. It
- * owns exactly one timer — the grace window a pending request must outlive.
+ * table for approvals and questions), then dispatches, silences, withdraws, and opens. Its
+ * timers are the grace window a pending request must outlive and a short deferred check for
+ * a missing projection after a Session leaves running.
  *
  * The configuration form is a separate, optional contribution to the Plugins page's
  * `plugins.row.config` slot. It is installed through `ctx.inject`, so a future slot-contract
@@ -23,15 +24,47 @@ window.__ModuleLoader__.load({
   factory(require) {
     /** Projection key owned by the Host half. */
     const CUE = 'dshCue'
+    /** Delay before a missing cue is treated as a projection-contract failure. */
+    const MISSING_PROJECTION_DELAY = 500
     /** Pending-interaction kinds this plugin may hold a notification for. */
     const PENDING = ['approval', 'question']
     /** The Plugins page's row-configuration key: `<package>#<row id>`. */
     const ROW_KEY = 'dsh-cue#dsh-cue'
 
     /**
+     * A tiny external store for view-local state that React reads through
+     * `useSyncExternalStore`: the row form's test-notification feedback and the shared
+     * projection-missing diagnosis.
+     */
+    const createStore = (initial) => {
+      let value = initial
+      const listeners = new Set()
+      return {
+        get: () => value,
+        set: (next) => {
+          if (next === value) return
+          value = next
+          for (const listener of [...listeners]) listener()
+        },
+        subscribe: (listener) => {
+          listeners.add(listener)
+          return () => listeners.delete(listener)
+        },
+      }
+    }
+
+    /** Whether the renderer identifies itself as macOS; unknown platforms stay quiet. */
+    const onMac = () => {
+      if (typeof navigator === 'undefined') return true
+      const platform = `${navigator.userAgentData?.platform ?? ''} ${navigator.platform ?? ''} ${navigator.userAgent ?? ''}`
+      return platform.trim() === '' || /mac/i.test(platform)
+    }
+
+    /**
      * Read one synced configuration value. The browser face receives the same `Volatile`
      * references the Host uses, so a field may be a reference object rather than a value.
-     * Reads happen at decision time, never once at startup, so a live edit applies at once.
+     * Reads happen on demand, never once at startup, so a live edit applies to the next
+     * read; `graceMs` is captured when a pending request arms its timer.
      * @param value - the synced field.
      * @param fallback - the default when the field is absent or unreadable.
      * @returns the current value.
@@ -60,12 +93,32 @@ window.__ModuleLoader__.load({
         graceMs: ['授权与提问的延迟（毫秒）', '等待这么久仍未处理才提醒；期间已被放行或回答的绝不出现。'],
         notifySubagents: ['也通知子代理会话', '子代理通常是短暂的后台工作，默认不打扰。'],
         includeSummary: ['附带回复摘要', '正文附带最后一段回复的纯文本摘要。'],
+        testNotification: '发送测试通知',
+        testSent: '已发送测试通知',
+        testDenied: '通知权限被系统拒绝，请在系统设置中允许 DeepSeek Harness 发送通知',
+        testUnsupported: '当前环境不支持系统通知',
+        testFailed: '测试通知发送失败',
+        testPending: '正在请求通知权限…',
+        testTitle: 'dsh-cue 测试通知',
+        testBody: '看到这条通知，说明系统通知权限与发送通道正常。',
+        projectionMissing: '未在会话列表中收到 dshCue 投影值，通知可能不会触发；可能受 DSH 版本变更影响。',
+        platformNote: '当前仅在 macOS 上验证，Windows / Linux 下的行为未实测。',
       },
       en: {
         silentWhenFocused: ['Stay quiet while focused', 'Skip notifications while the window is in front.'],
         graceMs: ['Approval and question delay (ms)', 'Wait this long before notifying; anything handled inside it never appears.'],
         notifySubagents: ['Notify for subagent sessions', 'Subagent work is usually short background work, silent by default.'],
         includeSummary: ['Include a reply excerpt', 'Attach a plain-text excerpt of the last reply to the body.'],
+        testNotification: 'Send test notification',
+        testSent: 'Test notification sent',
+        testDenied: 'Notification permission was denied; allow DeepSeek Harness in System Settings',
+        testUnsupported: 'System notifications are not supported in this environment',
+        testFailed: 'Could not send the test notification',
+        testPending: 'Requesting notification permission…',
+        testTitle: 'dsh-cue test notification',
+        testBody: 'If you can see this, system notification permission and delivery are working.',
+        projectionMissing: 'No dshCue projection value is arriving in the Session list, so notifications may not fire. This may be caused by a DSH version change.',
+        platformNote: 'Verified only on macOS; Windows and Linux behaviour is untested.',
       },
     }
 
@@ -87,11 +140,13 @@ window.__ModuleLoader__.load({
     /**
      * Build the row-configuration view.
      * @param locale - the Client locale service, for the active language and its changes.
+     * @param diagnostics - the row-shared projection diagnosis store.
      * @returns the component.
      */
-    const buildRowConfig = (locale) => {
+    const buildRowConfig = (locale, diagnostics) => {
       const React = require('react')
       const h = React.createElement
+      const testStatus = createStore('')
 
       /** Follow the application's active language; the snapshot is stable between changes. */
       const useActiveLocale = () => React.useSyncExternalStore(
@@ -100,6 +155,7 @@ window.__ModuleLoader__.load({
       )
 
       const listStyle = { display: 'grid', gap: '14px' }
+      const pageStyle = { display: 'grid', gap: '14px' }
       const rowStyle = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '24px' }
       const textStyle = { minWidth: '0' }
       const labelStyle = { fontSize: '13px', fontWeight: '500', lineHeight: '1.4', color: 'var(--dsw-alias-label-primary)' }
@@ -137,6 +193,31 @@ window.__ModuleLoader__.load({
         fontSize: '13px',
         fontVariantNumeric: 'tabular-nums',
       }
+      const noteStyle = {
+        margin: '0',
+        fontSize: '12px',
+        lineHeight: '1.5',
+        color: 'var(--dsw-alias-label-secondary)',
+      }
+      const testRowStyle = {
+        display: 'flex',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: '10px',
+        paddingTop: '12px',
+        borderTop: '1px solid var(--dsw-alias-border-l1)',
+      }
+      const testButtonStyle = {
+        height: '28px',
+        padding: '0 10px',
+        borderRadius: '6px',
+        border: '1px solid var(--dsw-alias-border-l1)',
+        background: 'var(--dsw-alias-bg-layer-1)',
+        color: 'var(--dsw-alias-label-primary)',
+        fontSize: '13px',
+        cursor: 'pointer',
+      }
+      const statusStyle = { fontSize: '12px', lineHeight: '1.5', color: 'var(--dsw-alias-label-secondary)' }
 
       /**
        * Render the four fields the Host exposes for this row.
@@ -147,6 +228,8 @@ window.__ModuleLoader__.load({
         // Read the active language on every render and re-render when it switches.
         const snapshot = useActiveLocale()
         const words = COPY[languageOf(snapshot)]
+        const projectionMissing = React.useSyncExternalStore(diagnostics.subscribe, diagnostics.get)
+        const testState = React.useSyncExternalStore(testStatus.subscribe, testStatus.get)
         const form = props?.form
         if (props?.view !== 'page' || form === undefined || form === null) return null
         const state = form.state
@@ -228,7 +311,74 @@ window.__ModuleLoader__.load({
           ), control)
         })
 
-        return h('div', { style: listStyle }, rows)
+        const sendTest = () => {
+          if (testStatus.get() === 'pending') return
+          if (typeof Notification === 'undefined' || typeof Notification !== 'function') {
+            testStatus.set('unsupported')
+            return
+          }
+          const deliver = () => {
+            try {
+              // This bypasses the dispatch rules on purpose: it checks the OS permission
+              // and constructor path, separate from whether Host cues are arriving.
+              new Notification(words.testTitle, { body: words.testBody })
+              testStatus.set('sent')
+            } catch {
+              testStatus.set('failed')
+            }
+          }
+          try {
+            if (Notification.permission === 'granted') return deliver()
+            if (Notification.permission === 'denied') return testStatus.set('denied')
+            if (typeof Notification.requestPermission !== 'function') return testStatus.set('unsupported')
+            testStatus.set('pending')
+            Promise.resolve(Notification.requestPermission()).then((permission) => {
+              if (permission === 'granted') deliver()
+              else if (permission === 'denied') testStatus.set('denied')
+              else testStatus.set('failed')
+            }, () => testStatus.set('failed'))
+          } catch {
+            testStatus.set('failed')
+          }
+        }
+
+        const statusText = testState === 'sent'
+          ? words.testSent
+          : testState === 'denied'
+            ? words.testDenied
+            : testState === 'unsupported'
+              ? words.testUnsupported
+              : testState === 'pending'
+                ? words.testPending
+                : testState === 'failed' ? words.testFailed : ''
+
+        const sections = [h('div', { key: 'rows', style: listStyle }, rows)]
+        if (projectionMissing) {
+          sections.push(h('p', {
+            key: 'projection-missing',
+            role: 'status',
+            'aria-live': 'polite',
+            style: noteStyle,
+          }, words.projectionMissing))
+        }
+        sections.push(h('div', { key: 'test', style: testRowStyle },
+          h('button', {
+            type: 'button',
+            disabled: testState === 'pending',
+            style: { ...testButtonStyle, opacity: testState === 'pending' ? 0.6 : 1 },
+            onClick: sendTest,
+          }, words.testNotification),
+          h('span', {
+            id: 'dsh-cue-test-status',
+            role: 'status',
+            'aria-live': 'polite',
+            style: statusStyle,
+          }, statusText),
+        ))
+        if (!onMac()) {
+          sections.push(h('p', { key: 'platform-note', style: noteStyle }, words.platformNote))
+        }
+        return h('div', { style: pageStyle }, sections)
       }
     }
 
@@ -236,6 +386,9 @@ window.__ModuleLoader__.load({
       inject: ['sessions', 'uiSession', 'uiSession.sessionStatus'],
       apply(ctx, config) {
         if (typeof Notification === 'undefined') return
+
+        const diagnostics = createStore(false)
+        let warnedMissingProjection = false
 
         const status = ctx.uiSession.sessionStatus
         const list = ctx.sessions.list
@@ -252,6 +405,49 @@ window.__ModuleLoader__.load({
         const running = new Map()
         let viewed
         let stopped = false
+        /** Deferred checks for Sessions that left running while their cue is still missing. */
+        const missingChecks = new Map()
+
+        const reportMissingProjection = () => {
+          diagnostics.set(true)
+          if (warnedMissingProjection) return
+          warnedMissingProjection = true
+          try {
+            console.warn('[dsh-cue] dshCue projection is missing from the Session list after a Session finished running; notifications may not fire. This may be caused by a DSH version change.')
+          } catch {
+            // A console that refuses writes must not affect notifications.
+          }
+        }
+
+        const clearMissingProjection = () => {
+          diagnostics.set(false)
+          for (const timer of missingChecks.values()) clearTimeout(timer)
+          missingChecks.clear()
+        }
+
+        /** Whether any Session row currently carries a cue, i.e. the projection path works. */
+        const hasAnyCue = () => {
+          const byId = list.getSnapshot()?.byId
+          if (byId === undefined) return false
+          return Object.values(byId).some((row) => row?.projectionValues?.[CUE] !== undefined)
+        }
+
+        /** Wait briefly before reporting, so a cue frame arriving just after running:false is not a false alarm. */
+        const scheduleMissingProjectionCheck = (id) => {
+          if (missingChecks.has(id)) return
+          const timer = setTimeout(() => {
+            missingChecks.delete(id)
+            if (stopped) return
+            const row = list.getSnapshot()?.byId?.[id]
+            if (row === undefined) return
+            if (row?.projectionValues?.[CUE] !== undefined || hasAnyCue()) {
+              clearMissingProjection()
+              return
+            }
+            reportMissingProjection()
+          }, MISSING_PROJECTION_DELAY)
+          missingChecks.set(id, timer)
+        }
 
         /**
          * The application's active language at decision time. `ctx.get` reads the locale
@@ -273,6 +469,8 @@ window.__ModuleLoader__.load({
         const silentNow = () => readValue(config?.silentWhenFocused, true) !== false
         const subagentsNow = () => readValue(config?.notifySubagents, false) === true
         const graceNow = () => {
+          // Captured when a pending request is first observed. A timer that is already
+          // waiting keeps the delay it was armed with; later edits affect new requests.
           const value = Number(readValue(config?.graceMs, 1200))
           return Number.isFinite(value) ? Math.min(60000, Math.max(0, value)) : 1200
         }
@@ -361,17 +559,17 @@ window.__ModuleLoader__.load({
         const readCue = (id, value) => {
           if (value === null || typeof value !== 'object') return
           const turn = typeof value.turn === 'number' ? value.turn : -1
-          const terminal = value.kind !== 'stopped'
+          const closed = value.closed === true
           const previous = handled.get(id)
           if (previous === undefined) {
             // A first reading only establishes the baseline. `preexisting` stays untouched:
             // the Session may already be mid-turn while the projection still shows the
             // previous turn's terminal value, and that in-flight turn must stay excused.
-            handled.set(id, terminal ? turn : turn - 1)
+            handled.set(id, closed ? turn : turn - 1)
             return
           }
           if (turn <= previous) return
-          if (!terminal) return
+          if (!closed) return
           handled.set(id, turn)
           // Excuse exactly the turn that was already running when watching began. Later
           // turns started while this page watched, even if `running` never went false.
@@ -386,10 +584,17 @@ window.__ModuleLoader__.load({
         const scanCues = () => {
           const byId = list.getSnapshot()?.byId
           if (byId === undefined) return
+          let sawCue = false
           for (const [id, row] of Object.entries(byId)) {
             const cue = row?.projectionValues?.[CUE]
-            if (cue !== undefined) readCue(id, cue)
+            if (cue !== undefined) {
+              sawCue = true
+              readCue(id, cue)
+            }
           }
+          // Seeing any cue proves the projection path is alive; clear any stale diagnosis
+          // and cancel pending checks so the hint heals itself after a transient miss.
+          if (sawCue) clearMissingProjection()
         }
 
         const disarm = (id) => {
@@ -443,6 +648,14 @@ window.__ModuleLoader__.load({
               // watching it; a session that was idle and starts now is ours to announce.
               if (wasRunning === undefined) preexisting.set(id, true)
               else if (wasRunning === false) preexisting.delete(id)
+            } else if (wasRunning === true) {
+              // A Session that just left running is a completed observation point. If its
+              // row still carries no cue, confirm after a short delay; a cue frame that
+              // arrives a few milliseconds late must not raise a permanent diagnosis.
+              const row = list.getSnapshot()?.byId?.[id]
+              if (row !== undefined && row?.projectionValues?.[CUE] === undefined) {
+                scheduleMissingProjectionCheck(id)
+              }
             }
             const interaction = state.pendingInteraction
             const key = interaction?.key ?? null
@@ -459,6 +672,11 @@ window.__ModuleLoader__.load({
             running.delete(id)
             handled.delete(id)
             preexisting.delete(id)
+            const pendingCheck = missingChecks.get(id)
+            if (pendingCheck !== undefined) {
+              clearTimeout(pendingCheck)
+              missingChecks.delete(id)
+            }
             disarm(id)
             closeNote(id)
           }
@@ -492,10 +710,13 @@ window.__ModuleLoader__.load({
           const unsubscribeStatus = status.subscribe(reconcile)
           const unsubscribeList = list.subscribe(onListChange)
           window.addEventListener('focus', withdrawViewed)
-          // A new connection generation re-baselines the projection stream; decide again from
-          // the values that arrive on it.
+          // A connection reset opens a new generation and re-baselines the projection
+          // stream, so `handled` is kept: terminal turns that arrive again must not be
+          // announced twice. `running` and `preexisting` describe what this page has
+          // observed live, not the socket; clearing `running` would make reconcile treat
+          // a turn already in flight before the reset as preexisting and excuse its
+          // completion. Reconcile and re-scan the current snapshots instead.
           const offReset = ctx.on('connection/reset', () => {
-            running.clear()
             reconcile()
             scanCues()
           })
@@ -509,6 +730,8 @@ window.__ModuleLoader__.load({
             unsubscribeList()
             window.removeEventListener('focus', withdrawViewed)
             for (const id of [...timers.keys()]) disarm(id)
+            for (const timer of missingChecks.values()) clearTimeout(timer)
+            missingChecks.clear()
             for (const id of [...notes.keys()]) closeNote(id)
             handled.clear()
             running.clear()
@@ -521,7 +744,7 @@ window.__ModuleLoader__.load({
         // never the notifications above. Its failures stay contained here.
         ctx.inject(['slots', 'locale'], (scope) => {
           try {
-            const RowConfig = buildRowConfig(scope.locale)
+            const RowConfig = buildRowConfig(scope.locale, diagnostics)
             scope.effect(() => scope.slots.inject('plugins.row.config', () => scope.slots.register({
               name: 'plugins.row.config',
               key: ROW_KEY,

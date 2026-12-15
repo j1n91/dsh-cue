@@ -4,6 +4,50 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.1.5] - 2026-12-15
+
+### 修复
+
+- 投影状态与 wire 值新增 `closed` 字段：`assistant/message` 设为 `false`，`turn/end`
+  （含 `stopped` / `aborted`）设为 `true`；`stateVersion` 从 2 升至 3，旧 checkpoint
+  失效并重新折叠。Client 改为在基线之后首个 `closed: true` 的回合上消费 `preexisting`
+  豁免，修复在飞回合被中止后紧接着的下一回合被静默吞掉的问题。
+- `connection/reset` 不再清空 `running`：保留 `handled` 防止历史重播，同时保留本页已观察到的
+  在飞回合追踪，断线前已在观察的回合完成后仍能正常通知。
+- 摘要清洗收紧 `__` 粗体边界，不再破坏 `snake__case__name` 等词内双下划线标识符。
+- `excerpt` 截断按句末、分句、空格优先级选择边界（同级取最近），与文档一致；
+  明确 `graceMs` 在待处理请求布防时读取，已进入宽限的请求沿用开始时的延迟。
+
+### 新增
+
+- 投影缺失自检：仅当 Client 观察到会话经历 `running: true -> false` 且会话行仍无
+  `projectionValues.dshCue` 时，等待 500 ms 后复查当前快照；确认仍缺失才在控制台输出
+  一次性警告并在行内配置区显示轻量提示。任意后续快照收到 `dshCue` 会自动清除提示并
+  取消待复查计时器，避免冷启动、空会话与晚到首帧误报。
+- 行内配置区新增「发送测试通知」按钮：直接请求通知权限并发送测试通知，行内反馈
+  已发送 / 权限被拒绝 / 当前环境不支持 / 发送失败；非 macOS 平台显示仅 macOS 验证提示，
+  manifest 仍不写 `dsh.bundle.platforms`。
+
+### 测试
+
+- 新增在飞回合中止后下一回合通知、`connection/reset` 保留在飞追踪与消失会话清理、
+  无 `assistant/message` 直接 `turn/end`、`snake__case__name` 清洗、投影缺失延迟诊断
+  与自愈、测试通知按钮路径与非 macOS 提示等单测。
+- 新增固定种子随机交错仿真测试 `test/dst.test.js`：随机下发快照、`running` 切换、
+  回合中止/完成、计时器推进与 `connection/reset`，校验单会话至多一条存活通知、
+  watch 前历史不通知、watch 后非豁免终态回合恰好通知一次。测试套件增至 94 项。
+
+### 文档
+
+- 重写中英文 README：统一 `flat-square` 徽章、简短定位句、GitHub Raw 浅色/深色封面图
+  （`<picture>` 自动切换，封面文件不进入 npm 包）、核心机制与「刻意不做」、验证口径、
+  数据隐私边界与文末商标免责声明。
+- 同步中英文架构文档：`stateVersion: 3`、`closed` 字段、`connection/reset` 策略、
+  投影缺失延迟复查与自愈、`turn/end` 直接结束及 rc.1 实测 / rc.2 源码核对口径。
+- 重构零依赖封面图生成脚本 `scripts/render-covers.mjs`：1280×680 逻辑视口按 2x 输出
+  2560×1360 高质量 WebP（`-q 92 -m 6 -sharp_yuv`），采用网格底板与 macOS 风格通知构图；
+  浅色版本同步导出 1280×680 用于插件详情页。重绘极简铃铛图标 `icon.svg` 并统一到封面。
+
 ## [0.1.4] - 2026-12-14
 
 ### 变更
@@ -101,6 +145,7 @@
 
 - 无打包器、无运行时依赖：Host 只用 Harness 自带的包，Client 是单个手写模块。
 
+[0.1.5]: https://github.com/j1n91/dsh-cue/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/j1n91/dsh-cue/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/j1n91/dsh-cue/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/j1n91/dsh-cue/compare/v0.1.1...v0.1.2

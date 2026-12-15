@@ -23,6 +23,10 @@ const MAX_TIMER_STEPS = 1000
  * @param {boolean} options.focus - whether the window reports focus at start.
  * @param {string} options.locale - the interface language id, such as `en` or `zh-CN`.
  * @param {number} options.graceMs - the configured grace window.
+ * @param {string} options.platform - `navigator.platform`; omit to leave it undefined.
+ * @param {string} options.userAgent - `navigator.userAgent`; optional.
+ * @param {'granted' | 'denied' | 'default'} options.permission - Notification.permission.
+ * @param {Function} options.requestPermission - custom Notification.requestPermission.
  * @param {{ createElement: Function, useSyncExternalStore: Function }} options.react - a React
  *   stub; when present the row form is installed and its component is exposed.
  * @returns the harness.
@@ -40,6 +44,7 @@ export function createHarness(options = {}) {
     windowListeners: {},
     resetListeners: [],
     opened: [],
+    warnings: [],
     localeListeners: [],
     registered: [],
   }
@@ -57,6 +62,10 @@ export function createHarness(options = {}) {
       this.closed = true
     }
   }
+  Notification.permission = options.permission ?? 'granted'
+  Notification.requestPermission = typeof options.requestPermission === 'function'
+    ? () => options.requestPermission()
+    : () => Promise.resolve(Notification.permission)
 
   const statusStore = {
     getSnapshot: () => state.status,
@@ -167,13 +176,20 @@ export function createHarness(options = {}) {
     if (timer !== null && typeof timer === 'object') timer.dead = true
   }
 
+  const fakeConsole = Object.create(console)
+  fakeConsole.warn = (...args) => {
+    state.warnings.push(args.map(String).join(' '))
+  }
   const context = vm.createContext({
     window: windowObj,
     document: { hasFocus: () => state.focus },
     Notification,
     setTimeout: setTimeoutFake,
     clearTimeout: clearTimeoutFake,
-    console,
+    console: fakeConsole,
+    ...(options.platform === undefined
+      ? {}
+      : { navigator: { platform: options.platform, userAgent: options.userAgent ?? '' } }),
   })
   vm.runInContext(fs.readFileSync(CLIENT_SOURCE, 'utf8'), context, { filename: CLIENT_SOURCE.pathname })
 
@@ -195,6 +211,16 @@ export function createHarness(options = {}) {
   return {
     notifications,
     opened: state.opened,
+
+    /** Console warnings emitted by the plugin. */
+    get warnings() {
+      return state.warnings
+    },
+
+    /** Make `Notification` unavailable at click time, as in an unsupported renderer. */
+    disableNotifications() {
+      context.Notification = undefined
+    },
 
     /** Virtual timers still outstanding. */
     get pendingTimers() {
@@ -245,6 +271,12 @@ export function createHarness(options = {}) {
     mergeStatus(entries) {
       for (const [id, value] of entries) state.status.set(id, value)
       notifyStatus()
+    },
+
+    /** Replace the status snapshot without notifying, as state changed while disconnected. */
+    stageStatus(entries) {
+      state.status.clear()
+      for (const [id, value] of entries) state.status.set(id, value)
     },
 
     /** Publish one Session's cue projection value through the Session list snapshot. */

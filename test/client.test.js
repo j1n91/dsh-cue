@@ -11,8 +11,8 @@ function watch(harness, id = 's1') {
 
 /** Drive one turn from in-progress to terminal. */
 function finish(harness, id = 's1', value = { turn: 1, kind: 'completed', body: 'All tests pass.', notify: true }) {
-  harness.publishCue(id, { turn: value.turn - 1, kind: 'stopped', body: '', notify: false })
-  harness.publishCue(id, value)
+  harness.publishCue(id, { turn: value.turn - 1, kind: 'stopped', closed: true, body: '', notify: false })
+  harness.publishCue(id, { closed: true, ...value })
 }
 
 test('silence follows whether the window has focus', () => {
@@ -203,7 +203,7 @@ test('work that ended before the page watched is not announced', () => {
   const harness = createHarness({ focus: false })
   harness.addRow('s1', 'Fix the build')
   harness.publishStatus([['s1', { running: true }]])
-  harness.publishCue('s1', { turn: 7, kind: 'completed', body: 'Old turn.', notify: true })
+  harness.publishCue('s1', { turn: 7, kind: 'completed', closed: true, body: 'Old turn.', notify: true })
   assert.equal(harness.notifications.length, 0)
 })
 
@@ -212,13 +212,31 @@ test('later turns in the same running interval are still announced', () => {
   harness.addRow('s1', 'Fix the build')
   harness.publishStatus([['s1', { running: true }]])
 
-  harness.publishCue('s1', { turn: 3, kind: 'stopped', body: '', notify: false })
-  harness.publishCue('s1', { turn: 3, kind: 'completed', body: 'In-flight turn.', notify: true })
+  harness.publishCue('s1', { turn: 3, kind: 'stopped', closed: false, body: '', notify: false })
+  harness.publishCue('s1', { turn: 3, kind: 'completed', closed: true, body: 'In-flight turn.', notify: true })
   assert.equal(harness.notifications.length, 0, 'the turn already running when watching began is excused')
 
-  harness.publishCue('s1', { turn: 4, kind: 'stopped', body: '', notify: false })
-  harness.publishCue('s1', { turn: 4, kind: 'completed', body: 'Next turn.', notify: true })
+  harness.publishCue('s1', { turn: 4, kind: 'stopped', closed: false, body: '', notify: false })
+  harness.publishCue('s1', { turn: 4, kind: 'completed', closed: true, body: 'Next turn.', notify: true })
   assert.equal(harness.notifications.length, 1)
+  assert.equal(harness.notifications[0].options.body, 'Next turn.')
+})
+
+test('an aborted in-flight turn consumes its excusal instead of swallowing the next turn', () => {
+  const harness = createHarness({ focus: false })
+  harness.addRow('s1', 'Fix the build')
+  harness.publishStatus([['s1', { running: true }]])
+  harness.publishCue('s1', { turn: 1, kind: 'completed', closed: true, body: 'Previous turn.', notify: true })
+
+  // Turn 2 is the turn already in flight. It closes as `stopped`, and turn 3 completes
+  // in the same running interval, so `running` never goes false -> true in between.
+  harness.publishCue('s1', { turn: 2, kind: 'stopped', closed: false, body: '', notify: false })
+  harness.publishCue('s1', { turn: 2, kind: 'stopped', closed: true, body: '', notify: false })
+  assert.equal(harness.notifications.length, 0, 'the aborted turn stays silent')
+
+  harness.publishCue('s1', { turn: 3, kind: 'stopped', closed: false, body: '', notify: false })
+  harness.publishCue('s1', { turn: 3, kind: 'completed', closed: true, body: 'Next turn.', notify: true })
+  assert.equal(harness.notifications.length, 1, 'the next completed turn is not silently excused')
   assert.equal(harness.notifications[0].options.body, 'Next turn.')
 })
 
@@ -226,7 +244,7 @@ test('a new connection generation re-baselines instead of replaying history', ()
   const harness = createHarness({ focus: false })
   harness.addRow('s1', 'Fix the build')
   watch(harness)
-  harness.publishCue('s1', { turn: 4, kind: 'completed', body: 'Old turn.', notify: true })
+  harness.publishCue('s1', { turn: 4, kind: 'completed', closed: true, body: 'Old turn.', notify: true })
   assert.equal(harness.notifications.length, 0, 'the baseline turn is not announced')
 
   harness.resetConnection()
@@ -234,8 +252,91 @@ test('a new connection generation re-baselines instead of replaying history', ()
 
   harness.publishStatus([['s1', { running: false }]])
   harness.publishStatus([['s1', { running: true }]])
-  harness.publishCue('s1', { turn: 5, kind: 'completed', body: 'Next turn.', notify: true })
+  harness.publishCue('s1', { turn: 5, kind: 'completed', closed: true, body: 'Next turn.', notify: true })
   assert.equal(harness.notifications.length, 1, 'a turn that starts after the reset is announced')
+})
+
+test('connection/reset keeps an observed in-flight turn tracked', () => {
+  const harness = createHarness({ focus: false })
+  harness.addRow('s1', 'Fix the build')
+  watch(harness)
+  harness.publishCue('s1', { turn: 1, kind: 'stopped', closed: false, body: '', notify: false })
+
+  harness.resetConnection()
+  harness.publishCue('s1', { turn: 1, kind: 'completed', closed: true, body: 'Done after reset.', notify: true })
+  assert.equal(harness.notifications.length, 1, 'the observed turn still notifies after the reset')
+  assert.equal(harness.notifications[0].options.body, 'Done after reset.')
+})
+
+test('a missing cue after an observed running session warns once', () => {
+  const harness = createHarness({ focus: false })
+  harness.addRow('s1', 'Fix the build')
+  harness.publishStatus([['s1', { running: false }]])
+  harness.publishStatus([['s1', { running: true }]])
+  harness.publishStatus([['s1', { running: false }]])
+  assert.equal(harness.warnings.length, 0, 'the diagnosis waits for confirmation')
+  harness.advance(499)
+  assert.equal(harness.warnings.length, 0)
+  harness.advance(1)
+  assert.equal(harness.warnings.length, 1)
+  assert.match(harness.warnings[0], /dshCue/)
+
+  harness.publishStatus([['s1', { running: true }]])
+  harness.publishStatus([['s1', { running: false }]])
+  harness.advance(500)
+  assert.equal(harness.warnings.length, 1, 'the warning is emitted once per plugin lifetime')
+  harness.dispose()
+})
+
+test('a late cue frame after running:false cancels the missing-projection diagnosis', () => {
+  const harness = createHarness({ focus: false })
+  harness.addRow('s1', 'Fix the build')
+  harness.publishStatus([['s1', { running: false }]])
+  harness.publishStatus([['s1', { running: true }]])
+  harness.publishStatus([['s1', { running: false }]])
+  // The cue frame arrives before the confirmation delay elapses.
+  harness.advance(120)
+  harness.publishCue('s1', { turn: 1, kind: 'completed', closed: true, body: 'All tests pass.', notify: true })
+  harness.advance(600)
+  assert.equal(harness.warnings.length, 0, 'a slightly late cue is not a contract failure')
+  assert.equal(harness.notifications.length, 0, 'the first cue remains a baseline')
+  harness.dispose()
+})
+
+test('connection/reset prunes a session that vanished during the disconnect', () => {
+  const harness = createHarness({ focus: false })
+  harness.addRow('s1', 'Fix the build')
+  harness.addRow('s2', 'Other')
+  harness.publishStatus([['s1', { running: false }], ['s2', { running: false }]])
+  harness.publishStatus([['s1', { running: true }], ['s2', { running: true }]])
+  harness.publishCue('s2', { turn: 1, kind: 'completed', closed: true, body: 'History.', notify: true })
+  harness.stageStatus([['s1', { running: true }]])
+  harness.resetConnection()
+  harness.publishStatus([['s1', { running: true }], ['s2', { running: true }]])
+  harness.publishCue('s2', { turn: 2, kind: 'completed', closed: true, body: 'After reset.', notify: true })
+  assert.equal(harness.notifications.length, 0, 'the vanished session was pruned and re-baselined')
+  harness.dispose()
+})
+
+test('idle, cold, or cue-carrying sessions do not trigger the projection diagnosis', () => {
+  const cold = createHarness({ focus: false })
+  cold.publishStatus([['missing-row', { running: false }]])
+  cold.publishStatus([['missing-row', { running: true }]])
+  cold.publishStatus([['missing-row', { running: false }]])
+  cold.advance(600)
+  assert.equal(cold.warnings.length, 0, 'a Session without a list row is not evidence')
+
+  const harness = createHarness({ focus: false })
+  harness.addRow('s1', 'Fix the build')
+  harness.publishStatus([['s1', { running: false }]])
+  assert.equal(harness.warnings.length, 0, 'an idle Session that never ran is not evidence')
+  harness.publishStatus([['s1', { running: true }]])
+  harness.publishCue('s1', { turn: 0, kind: 'completed', closed: true, body: '', notify: false })
+  harness.publishStatus([['s1', { running: false }]])
+  harness.advance(600)
+  assert.equal(harness.warnings.length, 0, 'a cue-bearing Session is healthy')
+  harness.dispose()
+  cold.dispose()
 })
 
 test('copy follows the interface language, including zh-CN variants', () => {
@@ -254,24 +355,24 @@ test('a mid-turn takeover excuses the in-flight turn behind a terminal baseline'
 
   // The projection still shows the previous turn, so the baseline is terminal while
   // turn 4 is already running: that in-flight turn must stay excused.
-  harness.publishCue('s1', { turn: 3, kind: 'completed', body: 'Previous turn.', notify: true })
+  harness.publishCue('s1', { turn: 3, kind: 'completed', closed: true, body: 'Previous turn.', notify: true })
   assert.equal(harness.notifications.length, 0, 'the baseline turn is history')
 
-  harness.publishCue('s1', { turn: 4, kind: 'completed', body: 'In-flight turn.', notify: true })
+  harness.publishCue('s1', { turn: 4, kind: 'completed', closed: true, body: 'In-flight turn.', notify: true })
   assert.equal(harness.notifications.length, 0, 'the turn already running when watching began is excused')
 
-  harness.publishCue('s1', { turn: 5, kind: 'completed', body: 'Next turn.', notify: true })
+  harness.publishCue('s1', { turn: 5, kind: 'completed', closed: true, body: 'Next turn.', notify: true })
   assert.equal(harness.notifications.length, 1, 'a turn that starts while watching is announced')
 })
 
-test('cue updates schedule no timers and retain no Session', () => {
+test('cue updates schedule no timers and hold no Session', () => {
   const harness = createHarness({ focus: false })
   harness.addRow('s1', 'Fix the build')
   watch(harness)
-  harness.publishCue('s1', { turn: 0, kind: 'stopped', body: '', notify: false })
+  harness.publishCue('s1', { turn: 0, kind: 'stopped', closed: true, body: '', notify: false })
   harness.publishStatus([['s1', { running: false }]])
   assert.equal(harness.pendingTimers, 0, 'cue updates leave no timer behind')
-  harness.publishCue('s1', { turn: 1, kind: 'completed', body: 'All tests pass.', notify: true })
+  harness.publishCue('s1', { turn: 1, kind: 'completed', closed: true, body: 'All tests pass.', notify: true })
   assert.equal(harness.notifications.length, 1)
 })
 
@@ -279,11 +380,11 @@ test('a cue frame that lands after running:false is still announced', () => {
   const harness = createHarness({ focus: false })
   harness.addRow('s1', 'Fix the build')
   watch(harness)
-  harness.publishCue('s1', { turn: 0, kind: 'stopped', body: '', notify: false })
+  harness.publishCue('s1', { turn: 0, kind: 'stopped', closed: true, body: '', notify: false })
   harness.publishStatus([['s1', { running: false }]])
 
   // The Session list still carries the closing value when the frame arrives late.
-  harness.publishCue('s1', { turn: 1, kind: 'completed', body: 'All tests pass.', notify: true })
+  harness.publishCue('s1', { turn: 1, kind: 'completed', closed: true, body: 'All tests pass.', notify: true })
   assert.equal(harness.notifications.length, 1, 'the late frame is still read')
   assert.equal(harness.notifications[0].options.body, 'All tests pass.')
   harness.dispose()

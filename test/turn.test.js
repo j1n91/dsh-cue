@@ -29,6 +29,7 @@ test('starts with no turn and marks subagent sessions', () => {
   const root = initialState('main')
   assert.equal(root.turn, -1)
   assert.equal(root.kind, 'stopped')
+  assert.equal(root.closed, true)
   assert.equal(root.detail, '')
   assert.equal(root.summary, '')
   assert.equal(root.subagent, false)
@@ -51,6 +52,7 @@ test('folds assistant messages without losing an excerpt to tool-only steps', ()
   assert.equal(state.turn, 4)
   assert.equal(state.summary, 'Second reply')
   assert.equal(state.kind, 'stopped')
+  assert.equal(state.closed, false)
   assert.equal(state.detail, '')
 })
 
@@ -78,6 +80,7 @@ test('folds a finished turn into the wire facts', () => {
   state = fold(state, { type: 'assistant/message', data: { turn: 2, message: message({ type: 'text', text: 'All tests pass.' }) } })
   state = fold(state, { type: 'turn/end', data: { turn: 2, reason: { kind: 'completed' } } })
   assert.equal(state.kind, 'completed')
+  assert.equal(state.closed, true)
   assert.equal(state.summary, 'All tests pass.')
 
   const again = fold(state, { type: 'turn/end', data: { turn: 2, reason: { kind: 'completed' } } })
@@ -90,9 +93,44 @@ test('folds a finished turn into the wire facts', () => {
   assert.equal(state.summary, '', 'a turn closed without a message carries no excerpt')
 })
 
+test('closes a turn that ends directly with turn/end and no assistant message', () => {
+  let state = fold(initialState('main'), {
+    type: 'turn/end',
+    data: { turn: 4, reason: { kind: 'error', error: { message: 'immediate failure' } } },
+  })
+  assert.equal(state.turn, 4)
+  assert.equal(state.kind, 'error')
+  assert.equal(state.closed, true)
+  assert.equal(state.detail, 'immediate failure')
+  assert.equal(state.summary, '')
+  assert.deepEqual(viewOf(state), { turn: 4, notify: true, kind: 'error', closed: true, body: 'immediate failure' })
+
+  state = fold(state, { type: 'turn/end', data: { turn: 5, reason: { kind: 'completed' } } })
+  assert.equal(state.turn, 5, 'the next direct close advances the turn number')
+  assert.equal(state.closed, true)
+
+  state = fold(state, { type: 'assistant/message', data: { turn: 6, message: message({ type: 'text', text: 'Next.' }) } })
+  assert.equal(state.turn, 6)
+  assert.equal(state.closed, false)
+})
+
+test('marks an assistant step open and any turn end closed, including stopped and aborted', () => {
+  let state = fold(initialState('main'), {
+    type: 'assistant/message',
+    data: { turn: 1, message: message({ type: 'text', text: 'Working.' }) },
+  })
+  assert.equal(state.kind, 'stopped')
+  assert.equal(state.closed, false, 'an in-progress turn is not a stopped terminal outcome')
+
+  for (const reason of [{ kind: 'aborted' }, { kind: 'stopped' }, { kind: 'completed' }]) {
+    const closed = fold(state, { type: 'turn/end', data: { turn: 1, reason } })
+    assert.equal(closed.closed, true, `${reason.kind} closes the turn`)
+  }
+})
+
 test('decides whether a turn deserves a notification', () => {
-  const base = { turn: 2, kind: 'completed', detail: '', summary: 'All tests pass.', subagent: false }
-  assert.deepEqual(viewOf(base), { turn: 2, notify: true, kind: 'completed', body: 'All tests pass.' })
+  const base = { turn: 2, kind: 'completed', closed: true, detail: '', summary: 'All tests pass.', subagent: false }
+  assert.deepEqual(viewOf(base), { turn: 2, notify: true, kind: 'completed', closed: true, body: 'All tests pass.' })
   assert.equal(viewOf(base).notify, true)
   assert.equal(viewOf({ ...base, subagent: true }).notify, false)
   assert.equal(viewOf({ ...base, subagent: true }, { notifySubagents: true }).notify, true)
@@ -101,16 +139,16 @@ test('decides whether a turn deserves a notification', () => {
 })
 
 test('keeps a failure message and respects the excerpt switch', () => {
-  const failed = { turn: 2, kind: 'error', detail: 'network down', summary: 'ignored', subagent: false }
+  const failed = { turn: 2, kind: 'error', closed: true, detail: 'network down', summary: 'ignored', subagent: false }
   assert.equal(viewOf(failed).body, 'network down')
   assert.equal(viewOf(failed, { includeSummary: false }).body, 'network down', 'a failure always carries its message')
 
-  const completed = { turn: 2, kind: 'completed', detail: '', summary: 'All tests pass.', subagent: false }
+  const completed = { turn: 2, kind: 'completed', closed: true, detail: '', summary: 'All tests pass.', subagent: false }
   assert.equal(viewOf(completed, { includeSummary: false }).body, '')
 })
 
 test('never sends an empty body for a code-only reply', () => {
-  const value = viewOf({ turn: 2, kind: 'completed', detail: '', summary: '', subagent: false })
+  const value = viewOf({ turn: 2, kind: 'completed', closed: true, detail: '', summary: '', subagent: false })
   assert.equal(value.body, '')
 })
 
@@ -142,7 +180,7 @@ test('flag defaults treat an absent value as the documented default', () => {
 })
 
 test('a cached view recomputes when a live switch changes', () => {
-  const base = { turn: 2, kind: 'completed', detail: '', summary: 'All tests pass.', subagent: true }
+  const base = { turn: 2, kind: 'completed', closed: true, detail: '', summary: 'All tests pass.', subagent: true }
   const view = cachedView(viewOf)
 
   const silent = view(base, flagsOf(undefined, undefined))

@@ -1,6 +1,6 @@
 {
   "name": "dsh-cue",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "DeepSeek Harness 原生 macOS 通知插件，无额外界面",
   "type": "module",
   "exports": {

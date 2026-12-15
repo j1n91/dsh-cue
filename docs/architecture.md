@@ -2,8 +2,9 @@
 
 简体中文 · [English](architecture.en.md)
 
-适用于 dsh-cue `0.1.x`。通知通道的系统行为沿用 macOS + DeepSeek Harness
-`0.3.0-rc.1` 的实测结论；本文其余 Host / Client 契约按 `0.3.0-rc.2` 随附源码重新核对。
+适用于 dsh-cue `0.1.5`。通知发送、点击唤起、宽限、撤回与行内配置在 macOS + DeepSeek Harness
+`0.3.0-rc.1` 上实机验证；Host / Client 契约与 locale 解析按 `0.3.0-rc.2` 随附源码核对，
+不是在 rc.2 上的完整复测。
 
 README 说明这个插件做什么、怎么用；本文记录**为什么这么设计**：真实安装环境下实测到的行为、这些实测倒逼出的架构决策，以及随之而来的取舍。写给之后要改动本插件的人，避免在不知情的情况下破坏已经手工验证过的行为。
 
@@ -20,6 +21,7 @@ README 说明这个插件做什么、怎么用；本文记录**为什么这么�
 | 宽限窗口（Grace window） | 待处理交互发出通知前必须持续的等待时长，期间已被处理的请求绝不出现。 |
 | 基线读数（Baseline reading） | 页面为某个会话首次读到的 cue 值；它只记录回合号，不触发通知。 |
 | 在飞豁免（In-flight excusal） | 页面开始观察时已经在运行的回合，其唯一一次结束结果不通知。 |
+| 回合关闭（closed） | 投影状态字段：`assistant/message` 将当前回合置为打开（`false`），`turn/end`（含 `stopped` / `aborted`）置为关闭（`true`）。 |
 
 ## 实测事实
 
@@ -33,7 +35,7 @@ README 说明这个插件做什么、怎么用；本文记录**为什么这么�
 | macOS 会把通知归属到发送它的应用 bundle；在用户完成授权前发出的通知会被静默丢弃，同时 `Notification.permission` 仍显示 `granted`。 | [dsh-notice 通道 ADR](https://github.com/ECHOUniverse/dsh-notice/blob/HEAD/docs/adr/0001-notification-channel.md) 中的 `usernoted` 日志。 | 首次授权前的第一条提醒可能丢失。这是如实记录的系统限制，而非需要掩盖的 bug。 |
 | 授权与提问的 waterfall 会先被官方 UI 认领，后加载的第三方插件收不到。 | [dsh-notice 待处理交互 ADR](https://github.com/ECHOUniverse/dsh-notice/blob/HEAD/docs/adr/0003-pending-interactions-over-waterfall.md)。 | 不注册 waterfall 监听，改为订阅官方 UI 发布的 `uiSession.sessionStatus`。 |
 | `sessionStatus` 暴露 `running` 以及单条 `pendingInteraction`（`kind` 为 `approval`、`question` 或 `plan-review`；方案评审本质是 intent 为 `plan-review` 的提问）。 | 核对 `0.3.0-rc.2` 随附的 `dsh-client-ui-session-status`、`dsh-client-ui-user-questions` 与 `dsh-plan-mode` 源码。 | 6 种通知场景归口到 2 个数据源，而不是 6 个监听器。 |
-| Host 全局 Session 控制流会把所有 client-visible 投影（包括声明 `summary: false` 的）交给客户端，并保存在会话列表快照的 `projectionValues` 中。 | 核对 `0.3.0-rc.2` 随附的 `dsh-api-session-controller`、`dsh-session-projection` 源码与 README。 | 客户端可以直接从 `sessions.list` 读取 `dshCue`，不必 retain 单个会话或订阅其 face。 |
+| Host 全局 Session 控制流会把所有 client-visible 投影（包括声明 `summary: false` 的）交给客户端，并保存在会话列表快照的 `projectionValues` 中。 | 核对 `0.3.0-rc.2` 随附的 `dsh-api-session-controller`、`dsh-session-projection` 源码与 README。 | 客户端可以直接从 `sessions.list` 读取 `dshCue`，不必持有单个会话引用或订阅其 face。 |
 | 语言包按回退链查找：`zh-CN` → `zh-CN.json`（含大写地区变体）→ `zh.json` → `en.json`。 | 核对 `dsh-plugin-detail` 源码。 | 一份 `locale/zh.json` 即可覆盖所有中文地区标识。 |
 | 当前版本不读取 `dsh.compatibility`，仅由 `engines.dsh` 做版本门槛校验。 | 核对 `dsh-app-boot` 的 `evaluatePluginCompatibility`。 | 不附带兼容性映射表，避免留下死元数据。 |
 | `dsh.bundle.platforms` 会在其他宿主平台上直接报 `unsupported-platform` 并拒绝安装。 | 核对 `dsh-plugin-manager` 源码。 | 写死 `darwin` 会一刀切拦住未测平台；改为在文档中明确仅 macOS 实测。 |
@@ -45,7 +47,7 @@ README 说明这个插件做什么、怎么用；本文记录**为什么这么�
 
 **背景。** 在 macOS 上，通知归属于发送它的应用 bundle，这种归属关系无法跨越 `exec`/`spawn` 传递。Host 运行在 Node 子进程中，触达不到 Electron 主进程；只有渲染进程的 `Notification` 构造函数同时具备应用身份、点击回调与窗口聚焦状态。
 
-**决策。** Host 负责计算内容，Client 负责派发通知。Host 的投影声明 `summary: false`，会话列表摘要不会携带它；但 Host 全局 Session 控制流仍会把所有 client-visible 投影交给客户端，Client 从会话列表快照读取 cue。传输值只包含算好的 `{ turn, notify, kind, body }`，Client 不对回合本身做任何业务判定。
+**决策。** Host 负责计算内容，Client 负责派发通知。Host 的投影声明 `summary: false`，会话列表摘要不会携带它；但 Host 全局 Session 控制流仍会把所有 client-visible 投影交给客户端，Client 从会话列表快照读取 cue。传输值只包含算好的 `{ turn, notify, kind, closed, body }`，Client 不对回合本身做任何业务判定。
 
 **代价。** 窗口关闭后无法收到通知。这是可接受的取舍，已在 README 中写明。
 
@@ -85,7 +87,7 @@ README 说明这个插件做什么、怎么用；本文记录**为什么这么�
 
 **背景。** Client 不应该去折叠会话日志事件，同一条回复的通知正文应当在任意展示端保持一致。
 
-**决策。** 状态折叠与纯文本管线作为纯函数放在 `lib/` 中。折叠时就把回复清洗、截断成通知摘要（不超过 181 个 code point），失败消息也同样处理，投影状态里不再保存整条回复；Host 将状态转为传输值，Client 仅拼接标签并展示。Markdown 清洗会剥离代码块（包括因输出达上限而被截断的未闭合围栏）、标题、标签与链接地址，折叠空白；超过 180 个 Unicode 字符时，在后半段最近的句末、分句或空格边界截断并补一个 `…`。改变状态字段或折叠语义时提升 `stateVersion`。
+**决策。** 状态折叠与纯文本管线作为纯函数放在 `lib/` 中。折叠时就把回复清洗、截断成通知摘要（不超过 181 个 code point），失败消息也同样处理，投影状态里不再保存整条回复；Host 将状态转为传输值，Client 仅拼接标签并展示。Markdown 清洗会剥离代码块（包括因输出达上限而被截断的未闭合围栏）、标题、标签与链接地址，折叠空白；超过 180 个 Unicode 字符时，在后半段按句末、分句、空格的优先级选择边界（同一级取最近一处）截断并补一个 `…`。`__` 粗体只在非词内边界剥离，保留 `snake__case__name` 这类标识符。投影状态与 wire 值都带 `closed` 字段；v0.1.5 新增该字段后 `stateVersion` 由 2 升到 3，旧 checkpoint 会失效并重新折叠。改变状态字段或折叠语义时继续提升 `stateVersion`。
 
 **代价。** 同一回复永远产出同一摘要，且核心逻辑不依赖宿主即可用纯 Node 单测覆盖。
 
@@ -101,19 +103,24 @@ README 说明这个插件做什么、怎么用；本文记录**为什么这么�
 
 **背景。** 每个配置项都在决策瞬间读取，确保用户在插件行内修改后立即生效。
 
-**决策。** `Config` 声明 4 个 `volatile` 字段。Client 拿到与 Host 相同的实时引用按需读取；行内表单直接调用行级 mutation API 写入，不另存副本。
+**决策。** `Config` 声明 4 个 `volatile` 字段。Client 拿到与 Host 相同的实时引用按需读取；行内表单直接调用行级 mutation API 写入，不另存副本。前台静默、子代理与摘要开关在各自派发/读取时取值；`graceMs` 在待处理交互首次被观察到并布防宽限计时器时读取，因此修改只影响之后布防的请求，已经进入宽限窗的请求沿用开始等待时的时长。
 
 即时写入不传固定 revision：`ConfigForm` 会按最新的已排队或已镜像 revision 链式衔接连续写入，避免快速连点因过期 revision 被拒。子代理开关同时作用于回合结果和待处理交互；回合结果由 Host 过滤，交互由 Client 按会话行的 `origin` 过滤。
+行内表单的「发送测试通知」入口与非 macOS 验证提示见 D12。
 
-**代价。** 改动立刻作用于下一次决策；若宿主清空某字段，会回退到文档默认值而非 `undefined`。
+**代价。** 改动作用于下一次读取或布防；若宿主清空某字段，会回退到文档默认值而非 `undefined`。
 
 ### D9 — 从会话列表读取 cue，不持有会话引用
 
-**背景。** 早期做法是在会话运行时 retain 一个实时引用并订阅它的投影 face，停止后再保留 400 ms 稳定窗口等待最后一条帧。这需要客户端维护引用生命周期，并把漏报风险押在一个时间窗口上。
+**背景。** 早期做法是在会话运行期间持有实时引用并订阅它的投影 face，停止后再用一段短暂等待窗口接收最后一条帧。这需要客户端维护引用生命周期，并把漏报风险押在一个时间窗口上。
 
-**决策。** 依赖 Host 全局 Session 控制流：它的 baseline 和每次 `sessionProjections.onEventChanged` 帧都包含全部 client-visible 投影，客户端 manager 把它们写入会话列表的 `projectionValues` / `projectionsBySession`。本插件只订阅 `sessions.list`，扫描每行的 `projectionValues.dshCue`；不 retain、不订阅 face，也没有 settle 计时器。首次读到的 cue 只建立基线；页面打开时已在运行的回合由 `preexisting` 标记豁免一次。运行状态仍来自 `uiSession.sessionStatus`，只用于标记豁免。
+**决策。** 依赖 Host 全局 Session 控制流：它的 baseline 和每次 `sessionProjections.onEventChanged` 帧都包含全部 client-visible 投影，客户端 manager 把它们写入会话列表的 `projectionValues` / `projectionsBySession`。本插件只订阅 `sessions.list`，扫描每行的 `projectionValues.dshCue`；不持有会话引用、不订阅 face，也没有额外等待计时器。首次读到的 cue 只建立基线；之后只在 `turn > handled` 且 `closed: true` 的回合上推进 `handled`，并在首个这样的回合消费一次 `preexisting` 豁免。这样被中止（`stopped`）的在飞回合也会消费豁免，不会静默吞掉同一运行区间里紧随其后的下一回合。运行状态仍来自 `uiSession.sessionStatus`，只用于标记豁免。
 
-**代价。** 依赖控制流中非摘要投影的保存行为；如果 Harness 改动这条路径，需要按断点表重新核对。换来的是没有持有引用、没有 400 ms 猜测，晚于 `running: false` 到达的 cue 帧仍然会被处理。
+`connection/reset` 表示新的连接代际与投影重放：保留 `handled` 防止历史终态被重播二次通知；也保留 `running` 与 `preexisting`，因为它们记录的是本页已经观察到的在飞回合，而不是连接本身。重置时清空 `running` 会让紧随其后的 `reconcile` 把断线前已在运行的回合重新标成 `preexisting`，从而误吞其结束通知，所以只对当前状态快照重新 `reconcile` 并重新扫描列表。重连首帧的 `reconcile()` 清理循环会删除已从状态快照消失的会话对应的 `running` / `handled` / `preexisting`、宽限计时器与通知，断线期间结束或被移除的会话不会留下僵尸状态。
+
+**投影缺失自检。** 触发条件、延迟复查与自愈机制见 D12。
+
+**代价。** 依赖控制流中非摘要投影的保存行为；如果 Harness 改动这条路径，需要按断点表重新核对。换来的是不持有会话引用、不依赖时间窗口猜测，晚于 `running: false` 到达的 cue 帧仍然会被处理。
 
 ### D10 — 文案留在各自渲染域内
 
@@ -121,7 +128,7 @@ README 说明这个插件做什么、怎么用；本文记录**为什么这么�
 
 **决策。** 运行时文案放在 Client 的两张表里（loader 工厂读不到 locale JSON）；商店元数据放在 `locale/*.json`（插件管理器不激活插件即可读取）。界面语言统一从 locale 快照推导（`zh`、`zh-CN`、`zh-Hans` 均解析为中文）。
 
-**代价。** 改措辞需要改对应的渲染处，但为八九条短文案引入共享词库并不划算。
+**代价。** 改措辞需要改对应的渲染处，但为二十余条短文案引入共享词库并不划算。
 
 ### D11 — 两个 Schema 包保留为可选 Peer
 
@@ -131,6 +138,14 @@ README 说明这个插件做什么、怎么用；本文记录**为什么这么�
 
 **代价。** 裸 Node 进程无法直接 `import('./index.js')`。`test/index.test.js` 通过 `node:module` 的 loader hook 用可链式调用的桩替换这两个包，从而在零安装前提下完整覆盖 `index.js` 的真实加载与注册流程。
 
+### D12 — 投影缺失自检与测试通知
+
+**背景。** 宿主投影契约若发生变化，Client 会静默收不到 cue；用户也很难区分系统权限问题与 Host 投影通路问题。
+
+**决策。** 只在观察到 `running: true -> false` 后对应会话行仍无 `projectionValues.dshCue` 时，延迟 500 ms 复查快照，避免冷启动、空会话与晚到首帧误报；确认缺失后一次性写入控制台警告，并共享给行内配置区显示轻量提示，任意后续 cue 到达即自动清除。表单提供「发送测试通知」按钮，直接请求权限并调用原生 `Notification` 构造，给出已发送 / 权限被拒绝 / 当前环境不支持 / 发送失败四种即时反馈。非 macOS 平台仅显示验证范围提示，不增加平台安装门禁。
+
+**代价。** Client 多了一个与通知主路径解耦的诊断入口；仍然零依赖、无构建步骤、无独立设置页。
+
 ## 易碎面（Harness 侧契约）
 
 以下接口均归 Harness 所有，而非本插件掌控。任一处变动都需要重跑测试并做一次手工验证，不要靠猜。
@@ -139,9 +154,9 @@ README 说明这个插件做什么、怎么用；本文记录**为什么这么�
 | --- | --- | --- |
 | `uiSession.sessionStatus` → `running`、`pendingInteraction.key` / `.kind` / `.toolName` / `.questions` | 所有待处理请求通知 | 更新 `arm`、`reconcile` 与文案测试。 |
 | `sessions.list.byId[].retainedBy.mainView` | 判断当前正在查看的会话，用于精准撤回 | 替换 `currentSessionId`。 |
-| `sessions.list` 快照里的 `byId[].projectionValues.dshCue`（由 Host 全局控制流下发） | 读取每个会话的 cue | 替换 `scanCues` 与基线逻辑。 |
+| `sessions.list` 快照里的 `byId[].projectionValues.dshCue`（由 Host 全局控制流下发） | 读取每个会话的 cue | 替换 `scanCues`、基线逻辑与投影缺失自检。 |
 | `sessions.list.byId[].origin` | 判断子代理会话，过滤其待处理交互 | 更新 `isSubagent` 与相关测试。 |
-| `plugins.row.config` 插槽（key 为 `dsh-cue#dsh-cue`）及 `form.state` / `form.mutate` | 行内四项配置表单 | 表单会消失，但通知核心按设计不受影响。 |
+| `plugins.row.config` 插槽（key 为 `dsh-cue#dsh-cue`）及 `form.state` / `form.mutate` | 行内四项配置与诊断/测试通知控件 | 表单会消失，但通知核心按设计不受影响。 |
 | `window.__ModuleLoader__.load` 包装层 | 加载客户端代码 | 手工适配包装层。 |
 | `Notification` 构造函数、`onclick`、`onclose` | 展示、跳转与撤回通知 | 调整通知策略前先重新实测。 |
 
@@ -155,11 +170,12 @@ npm run test    # 仅运行测试套件
 测试套件只使用 Node 内置的 `node:test`：
 - `test/text.test.js` 与 `test/turn.test.js` 直接导入 `lib/`；
 - `test/client.test.js` 在 `node:vm` 沙盒中运行真实的 `client.js`，通过虚拟计时器、假 `Notification`、上下文服务与会话列表快照驱动（`test/helpers/client-harness.mjs`）；
+- `test/dst.test.js` 用固定种子随机交错快照更新、`running` 切换、回合中止/完成、计时器推进与 `connection/reset`，校验单会话至多一条存活通知、watch 前历史不通知、watch 后非豁免终态回合恰好通知一次；
 - `test/row-config.test.js` 用极简 React 桩驱动行内配置表单；
 - `test/index.test.js` 通过 `node:module` loader hook 桩掉两个可选 peer，真实导入并验证 `index.js`；
 - `test/manifest.test.js` 守卫发版与打包规则：可发布元数据、版本号与 `CHANGELOG.md` 一致性、仅含运行时与文档的 `files` 白名单、可读的 locale 标题、自包含 SVG 图标，以及不声明平台门槛、兼容性表与 `dsh.client.inject` 的清单约束。
 
-仍需在运行中的应用里手工验证的部分：浅色/深色主题下的图标效果、macOS 系统横幅与首次权限弹窗、行内表单的实际排版，以及点击通知唤起窗口的行为。
+仍需在运行中的应用里手工验证的部分：浅色/深色主题下的图标效果、macOS 系统横幅与首次权限弹窗、行内表单的实际排版、发送测试通知按钮的权限反馈与投影缺失提示，以及点击通知唤起窗口的行为。
 
 ## 刻意省略
 

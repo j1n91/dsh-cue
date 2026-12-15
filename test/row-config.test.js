@@ -94,6 +94,13 @@ function blur(input, raw) {
   return target.value
 }
 
+const buttonByText = (root, text) => findAll(
+  root,
+  (node) => node.type === 'button' && Array.isArray(node.children) && node.children.includes(text),
+)[0]
+const statusNode = (root) => findAll(root, (node) => node.props.id === 'dsh-cue-test-status')[0]
+const flush = () => new Promise((resolve) => setImmediate(resolve))
+
 test('the form registers under the plugin row key', () => {
   const { harness, RowConfig } = createForm()
   assert.equal(typeof RowConfig, 'function')
@@ -281,5 +288,94 @@ test('the four fields keep their documented order', () => {
   const tree = render(RowConfig, { view: 'page', form: ready({}) })
   const rows = findAll(tree, (node) => FIELDS.includes(node.props.key))
   assert.deepEqual(rows.map((node) => node.props.key), FIELDS)
+  harness.dispose()
+})
+
+test('the test notification button sends directly when permission is granted', () => {
+  const { harness, RowConfig } = createForm()
+  const tree = render(RowConfig, { view: 'page', form: ready({}) })
+  const button = buttonByText(tree, 'Send test notification')
+  assert.notEqual(button, undefined)
+  assert.equal(button.props.type, 'button')
+  const status = statusNode(tree)
+  assert.equal(status.props.role, 'status')
+  assert.equal(status.props['aria-live'], 'polite')
+
+  button.props.onClick()
+  assert.equal(harness.notifications.length, 1)
+  assert.equal(harness.notifications[0].title, 'dsh-cue test notification')
+  const after = render(RowConfig, { view: 'page', form: ready({}) })
+  assert.equal(textOf(statusNode(after)).includes('Test notification sent'), true)
+  harness.dispose()
+})
+
+test('the test notification asks for permission first, then reports each outcome', async () => {
+  const { harness, RowConfig } = createForm({
+    permission: 'default',
+    requestPermission: () => Promise.resolve('granted'),
+  })
+  let tree = render(RowConfig, { view: 'page', form: ready({}) })
+  buttonByText(tree, 'Send test notification').props.onClick()
+  tree = render(RowConfig, { view: 'page', form: ready({}) })
+  assert.equal(textOf(statusNode(tree)).some((line) => line.includes('Requesting notification permission')), true)
+  await flush()
+  tree = render(RowConfig, { view: 'page', form: ready({}) })
+  assert.equal(textOf(statusNode(tree)).includes('Test notification sent'), true)
+  assert.equal(harness.notifications.length, 1)
+  harness.dispose()
+
+  const deniedForm = createForm({ permission: 'denied' })
+  tree = render(deniedForm.RowConfig, { view: 'page', form: ready({}) })
+  buttonByText(tree, 'Send test notification').props.onClick()
+  tree = render(deniedForm.RowConfig, { view: 'page', form: ready({}) })
+  assert.equal(textOf(statusNode(tree)).some((line) => line.includes('Notification permission was denied')), true)
+  assert.equal(deniedForm.harness.notifications.length, 0)
+  deniedForm.harness.dispose()
+})
+
+test('the test notification reports an unsupported environment', () => {
+  const { harness, RowConfig } = createForm()
+  let tree = render(RowConfig, { view: 'page', form: ready({}) })
+  harness.disableNotifications()
+  buttonByText(tree, 'Send test notification').props.onClick()
+  tree = render(RowConfig, { view: 'page', form: ready({}) })
+  assert.equal(textOf(statusNode(tree)).some((line) => line.includes('System notifications are not supported')), true)
+  assert.equal(harness.notifications.length, 0)
+  harness.dispose()
+})
+
+test('a non-macOS platform gets a restrained note while macOS stays quiet', () => {
+  const other = createForm({ platform: 'Win32' })
+  const note = 'Verified only on macOS; Windows and Linux behaviour is untested.'
+  const otherTree = render(other.RowConfig, { view: 'page', form: ready({}) })
+  assert.equal(textOf(otherTree).includes(note), true)
+  other.harness.dispose()
+
+  const mac = createForm({ platform: 'MacIntel' })
+  assert.equal(textOf(render(mac.RowConfig, { view: 'page', form: ready({}) })).includes(note), false)
+  mac.harness.dispose()
+})
+
+test('the row form surfaces a missing-projection hint and clears it when cues resume', () => {
+  const { harness, RowConfig } = createForm()
+  const form = ready({})
+  const before = render(RowConfig, { view: 'page', form })
+  assert.equal(textOf(before).some((line) => line.includes('No dshCue projection value')), false)
+
+  harness.addRow('s1', 'Fix the build')
+  harness.publishStatus([['s1', { running: true }]])
+  harness.publishStatus([['s1', { running: false }]])
+  harness.advance(500)
+  const after = render(RowConfig, { view: 'page', form })
+  const note = textOf(after).find((line) => line.includes('No dshCue projection value'))
+  assert.equal(typeof note, 'string')
+  const hint = findAll(after, (node) => node.type === 'p' && node.children?.includes(note))[0]
+  assert.equal(hint.props.role, 'status')
+  assert.equal(hint.props['aria-live'], 'polite')
+
+  // Any cue observed on any Session row proves the projection path works again.
+  harness.publishCue('s2', { turn: 1, kind: 'completed', closed: true, body: 'Working.', notify: true })
+  const healed = render(RowConfig, { view: 'page', form })
+  assert.equal(textOf(healed).some((line) => line.includes('No dshCue projection value')), false)
   harness.dispose()
 })

@@ -38,7 +38,7 @@ const KEY = 'dshCue'
  * Register the cue projection unit.
  * @param {import('@deepseek-ai/cordis').Context} ctx - Host plugin context.
  * @param {Config} config - validated configuration; volatile fields are read through `get()`.
- * @returns {Promise<void>} settles once the projection unit is registered.
+ * @returns {Promise<void>} resolves once the projection unit is registered.
  */
 export async function apply(ctx, config) {
   // The memoized view is per plugin row; a configuration edit is read on the next value.
@@ -46,10 +46,11 @@ export async function apply(ctx, config) {
 
   const definition = {
     key: KEY,
-    stateVersion: 2,
+    stateVersion: 3,
     stateSchema: zod.object({
       turn: zod.number().int(),
       kind: zod.string(),
+      closed: zod.boolean(),
       detail: zod.string(),
       summary: zod.string(),
       subagent: zod.boolean(),
@@ -64,6 +65,7 @@ export async function apply(ctx, config) {
         turn: zod.number().int(),
         notify: zod.boolean(),
         kind: zod.string(),
+        closed: zod.boolean(),
         body: zod.string(),
       }),
       view: (state) => view(state, flagsOf(

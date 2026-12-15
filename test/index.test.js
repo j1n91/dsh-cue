@@ -145,7 +145,7 @@ test('apply registers one cue projection unit that stays out of summary rows', a
   assert.equal(registrations.length, 1)
   const unit = registrations[0]
   assert.equal(unit.key, 'dshCue')
-  assert.equal(unit.stateVersion, 2)
+  assert.equal(unit.stateVersion, 3)
   assert.equal(unit.wire.summary, false)
   assert.notEqual(unit.wire.viewSchema, undefined)
   assert.equal(typeof unit.init, 'function')
@@ -160,12 +160,14 @@ test('init and apply fold a session through the registered unit', async () => {
   const initial = unit.init({ origin: 'subagent' })
   assert.equal(initial.turn, -1)
   assert.equal(initial.kind, 'stopped')
+  assert.equal(initial.closed, true)
   assert.equal(initial.subagent, true)
   assert.equal(unit.init({ origin: 'main' }).subagent, false)
 
   const state = finishedTurn(unit)
   assert.equal(state.turn, 2)
   assert.equal(state.kind, 'completed')
+  assert.equal(state.closed, true)
   assert.equal(state.summary, 'All tests pass.')
 })
 
@@ -174,7 +176,7 @@ test('the wire view follows the live notifySubagents and includeSummary values',
   const unit = registrations[0]
   const state = finishedTurn(unit)
 
-  assert.deepEqual(unit.wire.view(state), { turn: 2, notify: true, kind: 'completed', body: 'All tests pass.' })
+  assert.deepEqual(unit.wire.view(state), { turn: 2, notify: true, kind: 'completed', closed: true, body: 'All tests pass.' })
   assert.equal(reads.notifySubagents > 0, true, 'the view reads notifySubagents')
   assert.equal(reads.includeSummary > 0, true, 'the view reads includeSummary')
 
@@ -187,13 +189,13 @@ test('the wire view follows the live notifySubagents and includeSummary values',
   const subagent = finishedTurn(unit, { origin: 'subagent' })
   assert.equal(unit.wire.view(subagent).notify, false, 'a subagent turn is silent by default')
   live.notifySubagents = true
-  assert.deepEqual(unit.wire.view(subagent), { turn: 2, notify: true, kind: 'completed', body: 'All tests pass.' })
+  assert.deepEqual(unit.wire.view(subagent), { turn: 2, notify: true, kind: 'completed', closed: true, body: 'All tests pass.' })
 })
 
 test('a view with no turn to announce stays silent', async () => {
   const { registrations } = await applyPlugin()
   const unit = registrations[0]
-  assert.deepEqual(unit.wire.view(unit.init({ origin: 'main' })), { turn: -1, notify: false, kind: 'stopped', body: '' })
+  assert.deepEqual(unit.wire.view(unit.init({ origin: 'main' })), { turn: -1, notify: false, kind: 'stopped', closed: true, body: '' })
 })
 
 test('apply waits for the projection registration', async () => {
