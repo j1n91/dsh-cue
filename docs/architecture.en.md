@@ -2,7 +2,7 @@
 
 [简体中文](architecture.md) · English
 
-Current for dsh-cue `0.1.6`. Notification delivery, click-to-open, the grace window,
+Current for dsh-cue `0.2.0`. Notification delivery, click-to-open, the grace window,
 withdrawal, and inline settings were measured on macOS with DeepSeek Harness `0.3.0-rc.1`;
 the Host / Client contracts and locale lookup here were re-checked against the shipped
 sources of `0.3.0-rc.2`, not retested end to end on rc.2.
@@ -263,7 +263,7 @@ reason to re-run the suite and the manual check, not to guess.
 | `sessions.list.byId[].retainedBy.mainView` | Which session is in view, for precise withdrawal | Replace `currentSessionId`. |
 | `sessions.list` snapshot's `byId[].projectionValues.dshCue` (delivered by the Host-wide control stream) | Reading each session's cue | Replace `scanCues`, the baseline logic, and the projection self-check. |
 | `sessions.list.byId[].origin` | Recognising subagent sessions to filter their pending interactions | Update `isSubagent` and its tests. |
-| `plugins.row.config` slot with key `dsh-cue#dsh-cue` and `form.state` / `form.mutate` | The inline four-option form and diagnostic/test controls | The form disappears; notifications keep working by design. |
+| `plugins.row.config` slot with key `dsh-cue#native-notifications` and `form.state` / `form.mutate` | The inline four-option form and diagnostic/test controls | The form disappears; notifications keep working by design. |
 | `window.__ModuleLoader__.load` wrapper | Loading the Client at all | Edit the wrapper by hand. |
 | `Notification` constructor, `onclick`, `onclose` | Showing, opening, withdrawing | Re-measure before changing the notification policy. |
 

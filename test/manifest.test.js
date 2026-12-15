@@ -20,6 +20,8 @@ test('manifest is publishable', () => {
   assert.match(manifest.repository.url, /github\.com\/j1n91\/dsh-cue/)
   assert.match(manifest.bugs.url, /github\.com\/j1n91\/dsh-cue/)
   assert.match(manifest.homepage, /github\.com\/j1n91\/dsh-cue/)
+  assert.equal(manifest.icon, './icon.svg')
+  assert.equal(manifest.exports['./icon'], './icon.svg')
   assert.equal(typeof manifest.engines.dsh, 'string')
   assert.notEqual(manifest.engines.dsh, '')
   assert.equal(Array.isArray(manifest.keywords) && manifest.keywords.length > 0, true)
@@ -59,21 +61,42 @@ test('the files whitelist covers runtime, docs, and nothing else', () => {
 })
 
 test('locale metadata names the capability, not the package', () => {
+  const limits = { zh: [35, 60], en: [80, 140] }
   for (const language of ['en', 'zh']) {
     const meta = JSON.parse(read(`locale/${language}.json`)).meta
     assert.equal(typeof meta.title, 'string')
     assert.notEqual(meta.title, manifest.name, `${language} title is human readable`)
     assert.equal(typeof meta.description, 'string')
-    assert.equal(meta.description.length >= 40, true, `${language} description states the capability`)
-    assert.match(meta.description, language === 'zh' ? /界面/ : /interface/i, `${language} description states the boundary`)
-    assert.match(meta.description, /1\.2/, `${language} description states the grace window`)
+    const [min, max] = limits[language]
+    assert.equal(meta.description.length >= min, true, `${language} description states the capability`)
+    assert.equal(meta.description.length <= max, true, `${language} description stays one sentence`)
+    assert.match(meta.description, language === 'zh' ? /界面/ : /\bUI\b|interface/i, `${language} description states the boundary`)
     assert.match(meta.description, /macOS/i)
+    if (language === 'en') {
+      assert.match(meta.description, /[.!?]$/u, 'English description ends with sentence punctuation')
+      const proper = new Set(['macOS', 'DeepSeek', 'Harness', 'DSH', 'UI', 'Git', 'GitHub'])
+      for (const field of ['title', 'description']) {
+        const words = meta[field].replace(/[(),;:.]/g, '').split(/\s+/).filter(Boolean)
+        for (const word of words.slice(1)) {
+          if (/^[A-Z]/u.test(word)) {
+            assert.equal(
+              proper.has(word) || word === word.toUpperCase(),
+              true,
+              `English ${field} stays sentence case: ${word}`,
+            )
+          }
+        }
+      }
+    }
   }
 })
 
 test('each locale points at its own one-image detail document', () => {
-  const expected = { en: 'docs/DETAIL.en.md', zh: 'docs/DETAIL.md' }
-  for (const [language, detail] of Object.entries(expected)) {
+  const expected = {
+    en: { detail: 'docs/DETAIL.md', image: 'preview.svg' },
+    zh: { detail: 'docs/DETAIL.zh.md', image: 'preview.zh.svg' },
+  }
+  for (const [language, { detail, image: expectedImage }] of Object.entries(expected)) {
     const meta = JSON.parse(read(`locale/${language}.json`)).meta
     assert.equal(meta.detail, detail, `${language} detail follows the interface language`)
     assert.equal(detail.includes('\\'), false, 'the detail path uses forward slashes')
@@ -89,6 +112,7 @@ test('each locale points at its own one-image detail document', () => {
     assert.equal(lines.length, 1, `${detail} contains only its image`)
     const image = /^!\[[^\]]+\]\(([^)]+)\)$/.exec(lines[0])
     assert.notEqual(image, null, `${detail} is one Markdown image`)
+    assert.equal(image[1], expectedImage, `${detail} references its language preview`)
     assert.equal(image[1].includes('://'), false, `${detail} uses a packaged image`)
     assert.equal(
       fs.existsSync(new URL(image[1], new URL(detail, root))),
@@ -96,6 +120,46 @@ test('each locale points at its own one-image detail document', () => {
       `${detail} -> ${image[1]}`,
     )
   }
+})
+
+test('the detail previews are a self-contained 640×300 English/Chinese SVG pair', () => {
+  const files = fs.readdirSync(new URL('docs/', root)).filter((name) => !name.startsWith('.')).sort()
+  assert.deepEqual(
+    files,
+    ['DETAIL.md', 'DETAIL.zh.md', 'architecture.en.md', 'architecture.md', 'preview.svg', 'preview.zh.svg'],
+    'docs ships only the bilingual detail documents, architecture docs, and preview SVGs',
+  )
+  const pair = ['docs/preview.svg', 'docs/preview.zh.svg']
+  const sources = []
+  let bytes = 0
+  for (const path of pair) {
+    const svg = read(path)
+    sources.push(svg)
+    bytes += Buffer.byteLength(svg)
+    assert.doesNotMatch(svg, /<script\b|<style\b|<foreignObject\b|<text\b|<animate\b|<animateTransform\b|<animateMotion\b|<set\b/i, `${path} has no executable, styling, text, or animation elements`)
+    assert.doesNotMatch(svg, /\son[a-z]+\s*=/i, `${path} has no event handlers`)
+    const rootTag = /^<svg\b([^>]*)>/u.exec(svg)
+    assert.notEqual(rootTag, null, `${path} starts with an svg root`)
+    assert.match(rootTag[1], /\bxmlns="http:\/\/www\.w3\.org\/2000\/svg"/u, `${path} uses the SVG namespace`)
+    assert.match(rootTag[1], /\bwidth="640"/u, `${path} has a fixed 640 width`)
+    assert.match(rootTag[1], /\bheight="300"/u, `${path} has a fixed 300 height`)
+    assert.match(rootTag[1], /\bviewBox="0 0 640 300"/u, `${path} uses the fixed 32:15 canvas`)
+    assert.match(svg, /<(?:path|rect|circle|ellipse|line|polyline|polygon)\b/u, `${path} carries vector geometry`)
+    const image = /<image\b(?=[^>]*\bwidth="640")(?=[^>]*\bheight="300")(?=[^>]*\bhref="data:image\/webp;base64,([A-Za-z0-9+/]+=*)")[^>]*\/>/u.exec(svg)
+    assert.notEqual(image, null, `${path} embeds a 640x300 base64 WebP with an image element`)
+    const webp = Buffer.from(image[1], 'base64')
+    assert.equal(webp.subarray(0, 4).toString('latin1'), 'RIFF', `${path} embeds a RIFF container`)
+    assert.equal(webp.subarray(8, 12).toString('latin1'), 'WEBP', `${path} embeds a WebP image`)
+    const withoutEmbeddedImage = svg.replace(/href="data:image\/webp;base64,[A-Za-z0-9+/]+=*"/gu, 'href="#embedded"')
+    assert.doesNotMatch(withoutEmbeddedImage, /\b(?:href|xlink:href|src)\s*=\s*"(?!#)/iu, `${path} has no external href or src`)
+    for (const match of withoutEmbeddedImage.matchAll(/url\(\s*['"]?([^)'\s]+)/giu)) {
+      assert.match(match[1], /^#/u, `${path} only references local ids in url()`)
+    }
+    const withoutNamespaces = withoutEmbeddedImage.replace(/\bxmlns(?::[a-z]+)?="[^"]*"/giu, '')
+    assert.doesNotMatch(withoutNamespaces, /https?:\/\//iu, `${path} has no remote references`)
+  }
+  assert.notEqual(sources[0], sources[1], 'English and Chinese previews carry translated content')
+  assert.equal(bytes < 1024 * 1024, true, `the preview pair stays under 1 MiB (got ${bytes} bytes)`)
 })
 
 test('the bundle manifest stays minimal and host-owned', () => {
@@ -106,11 +170,12 @@ test('the bundle manifest stays minimal and host-owned', () => {
   assert.equal(manifest.dsh.compatibility, undefined, 'the compatibility map is no longer read')
 })
 
-test('the patch inserts exactly one row named dsh-cue', () => {
+test('the patch inserts one semantic component row named dsh-cue', () => {
   const patch = read('cordis.patch.yml')
   assert.equal((patch.match(/- insert:/g) ?? []).length, 1)
-  assert.match(patch, /id: dsh-cue/)
+  assert.match(patch, /id: native-notifications/)
   assert.match(patch, /name: dsh-cue/)
+  assert.doesNotMatch(patch, /id: dsh-cue/)
 })
 
 test('the icon is a self-contained 36×36 SVG', () => {

@@ -29,7 +29,7 @@ window.__ModuleLoader__.load({
     /** Pending-interaction kinds this plugin may hold a notification for. */
     const PENDING = ['approval', 'question']
     /** The Plugins page's row-configuration key: `<package>#<row id>`. */
-    const ROW_KEY = 'dsh-cue#dsh-cue'
+    const ROW_KEY = 'dsh-cue#native-notifications'
 
     /**
      * A tiny external store for view-local state that React reads through

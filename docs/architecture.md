@@ -2,7 +2,7 @@
 
 简体中文 · [English](architecture.en.md)
 
-适用于 dsh-cue `0.1.6`。通知发送、点击唤起、宽限、撤回与行内配置在 macOS + DeepSeek Harness
+适用于 dsh-cue `0.2.0`。通知发送、点击唤起、宽限、撤回与行内配置在 macOS + DeepSeek Harness
 `0.3.0-rc.1` 上实机验证；Host / Client 契约与 locale 解析按 `0.3.0-rc.2` 随附源码核对，
 不是在 rc.2 上的完整复测。
 
@@ -156,7 +156,7 @@ README 说明这个插件做什么、怎么用；本文记录**为什么这么�
 | `sessions.list.byId[].retainedBy.mainView` | 判断当前正在查看的会话，用于精准撤回 | 替换 `currentSessionId`。 |
 | `sessions.list` 快照里的 `byId[].projectionValues.dshCue`（由 Host 全局控制流下发） | 读取每个会话的 cue | 替换 `scanCues`、基线逻辑与投影缺失自检。 |
 | `sessions.list.byId[].origin` | 判断子代理会话，过滤其待处理交互 | 更新 `isSubagent` 与相关测试。 |
-| `plugins.row.config` 插槽（key 为 `dsh-cue#dsh-cue`）及 `form.state` / `form.mutate` | 行内四项配置与诊断/测试通知控件 | 表单会消失，但通知核心按设计不受影响。 |
+| `plugins.row.config` 插槽（key 为 `dsh-cue#native-notifications`）及 `form.state` / `form.mutate` | 行内四项配置与诊断/测试通知控件 | 表单会消失，但通知核心按设计不受影响。 |
 | `window.__ModuleLoader__.load` 包装层 | 加载客户端代码 | 手工适配包装层。 |
 | `Notification` 构造函数、`onclick`、`onclose` | 展示、跳转与撤回通知 | 调整通知策略前先重新实测。 |
 

@@ -1,16 +1,24 @@
 /**
- * Render the four README cover images (zh/en x light/dark) with zero npm dependencies.
+ * Render the four README cover images (zh/en x light/dark) and the two DSH plugin detail
+ * cards (zh/en) with zero npm dependencies.
  *
  * Visual language:
- *   - deepseek.com/harness: pure architectural surfaces (#fbfbfd / #090b10), cold indigo (#4d6bfe),
- *     restraint, clean negative space, zero decorative noise.
- *   - apple.com.cn/os: Liquid Glass translucent notifications over a soft luminous color field,
- *     crisp 1px specular glass rims, effortless keynote typography.
+ *   - README covers: deepseek.com/harness's pure architectural surfaces (#fbfbfd / #090b10),
+ *     cold indigo (#4d6bfe), and Liquid Glass notifications over a soft luminous field.
+ *   - DSH detail cards: the official 640x300 (32:15) light-gray rounded card (#f3f4f8), a
+ *     restrained serif title, and one compact illustration flowing from the row's four inline
+ *     options through an arrow to the native notification card. DSH shows the plugin icon,
+ *     package title, and description above this image, so the card does not repeat them.
  *
- * Chrome renders a 1280x680 logical scene at deviceScaleFactor 2 (2560x1360 physical pixels).
- * Cover files live under assets/, deliberately outside package.json's files whitelist.
- * Covers use lossy high-quality WebP (-q 92 -m 6 -sharp_yuv); the light variants are also
- * downsampled to 1280x680 with the same settings for the packaged one-image detail docs.
+ * Chrome renders a 1280x680 logical cover at deviceScaleFactor 2 (2560x1360 physical pixels).
+ * Detail cards render at 640x300 logical pixels with deviceScaleFactor 2 (1280x600 physical
+ * pixels), compress that 2x render to a high-quality WebP, and wrap the unchanged WebP as a
+ * base64 data URL in a self-contained 640x300 SVG. DSH serves the SVG to an <img>, so the
+ * fixed canvas never overflows the detail document while Retina displays stay sharp. Cover
+ * files live under assets/, deliberately outside package.json's files whitelist; detail SVGs
+ * live under docs/ beside their packaged DETAIL documents.
+ *
+ * All six exports use lossy high-quality WebP (-q 92 -m 6 -sharp_yuv).
  *
  * Usage: node scripts/render-covers.mjs
  */
@@ -25,6 +33,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const WIDTH = 1280
 const HEIGHT = 680
+const DETAIL_WIDTH = 640
+const DETAIL_HEIGHT = 300
 const SCALE = 2
 const NL = String.fromCharCode(10)
 
@@ -35,6 +45,8 @@ const iconAt = (size, suffix) => RAW_ICON
   .replaceAll('dsh-cue-dot', `dsh-cue-dot-${suffix}`)
 
 const HOST_GLYPH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M7.5 8.5L11.5 12L7.5 15.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 15.5H17" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-opacity="0.55"/></svg>'
+
+const DETAIL_ARROW = '<svg width="26" height="16" viewBox="0 0 26 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 8H24.5M18.5 2L24.5 8L18.5 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
 const COPY = {
   zh: {
@@ -86,6 +98,38 @@ const COPY = {
     ],
     testButton: 'Send test notification',
     testStatus: 'Test notification sent',
+  },
+}
+
+/** Copy for the compact DSH plugin-detail cards; the page already supplies title and icon. */
+const DETAIL_COPY = {
+  zh: {
+    htmlLang: 'zh-CN',
+    title: '原生系统通知，不加界面',
+    subtitle: '回合结束或等你回应时，发一条 macOS 通知。',
+    notificationTitle: '重构导出模块 · 已完成',
+    notificationBody: '全部测试通过，未改动公开接口。',
+    settingsLabel: '行内四项配置',
+    rows: [
+      ['窗口聚焦时保持安静', 'switch', true],
+      ['授权与提问的延迟（毫秒）', 'value', '1200'],
+      ['也通知子代理会话', 'switch', false],
+      ['附带回复摘要', 'switch', true],
+    ],
+  },
+  en: {
+    htmlLang: 'en',
+    title: 'Native notifications, no extra UI.',
+    subtitle: 'One macOS notification when a turn finishes or needs your input.',
+    notificationTitle: 'Refactor module · Finished',
+    notificationBody: 'All tests pass; no API changes.',
+    settingsLabel: 'Four inline options',
+    rows: [
+      ['Stay quiet while focused', 'switch', true],
+      ['Approval and question delay (ms)', 'value', '1200'],
+      ['Notify for subagent sessions', 'switch', false],
+      ['Include a reply excerpt', 'switch', true],
+    ],
   },
 }
 
@@ -563,6 +607,237 @@ html, body {
 }
 `
 
+const DETAIL_STYLE = `
+:root {
+  --detail-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
+  --detail-mono: "SF Mono", ui-monospace, Menlo, monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 640px;
+  height: 300px;
+  overflow: hidden;
+  background: transparent;
+  font-family: var(--detail-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* The official detail previews are full-bleed light cards; DSH adds the 12px markdown
+   image radius on top of this 16px card radius. */
+.detail-stage {
+  position: relative;
+  width: 640px;
+  height: 300px;
+  overflow: hidden;
+  border-radius: 16px;
+  background:
+    radial-gradient(420px 260px at 86% 0%, rgba(207, 220, 255, 0.55), transparent 72%),
+    #f3f4f8;
+  box-shadow: inset 0 0 0 1px rgba(22, 30, 48, 0.04);
+  user-select: none;
+}
+
+.detail-header {
+  position: absolute;
+  left: 32px;
+  top: 32px;
+  right: 32px;
+}
+
+.detail-title {
+  font-family: "Songti SC", "STSong", "Iowan Old Style", "Palatino", Georgia, serif;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 30px;
+  letter-spacing: 0.005em;
+  color: #1c2130;
+}
+
+.detail[data-lang="en"] .detail-title {
+  font-family: "Iowan Old Style", "Palatino", Georgia, "Songti SC", serif;
+  font-size: 25px;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+}
+
+.detail-subtitle {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 17px;
+  letter-spacing: -0.005em;
+  color: #6d7585;
+}
+
+.detail-body {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  top: 94px;
+  bottom: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings-panel {
+  flex: none;
+  width: 278px;
+  padding: 11px 13px 10px;
+  border-radius: 15px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-shadow:
+    0 0 0 1px rgba(22, 30, 48, 0.07),
+    0 20px 38px -26px rgba(22, 30, 48, 0.30),
+    0 2px 6px -2px rgba(22, 30, 48, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.settings-heading {
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 13px;
+  letter-spacing: 0.015em;
+  color: #8b92a0;
+  margin-bottom: 2px;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 31px;
+}
+
+.setting-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11.5px;
+  line-height: 15px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: #2f3542;
+  white-space: nowrap;
+}
+
+.detail-toggle {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  border-radius: 999px;
+  background: #d9dee8;
+  box-shadow: inset 0 1px 1px rgba(15, 23, 42, 0.06);
+}
+
+.detail-toggle::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.22);
+}
+
+.detail-toggle.on {
+  background: #4d6bfe;
+  box-shadow: inset 0 0 0 1px rgba(45, 72, 200, 0.18);
+}
+
+.detail-toggle.on::after {
+  left: auto;
+  right: 2px;
+}
+
+.detail-input {
+  flex: none;
+  width: 50px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  background: #fbfcfe;
+  box-shadow:
+    0 0 0 1px #e2e6ef,
+    inset 0 1px 1px rgba(15, 23, 42, 0.03);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #2b3241;
+}
+
+.flow-arrow {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #98a1b3;
+}
+
+.notification-card {
+  flex: none;
+  width: 246px;
+  min-height: 88px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 14px;
+  border-radius: 17px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.99) 0%, rgba(248, 250, 253, 0.96) 100%);
+  box-shadow:
+    0 0 0 1px rgba(22, 30, 48, 0.06),
+    0 20px 38px -24px rgba(25, 39, 75, 0.28),
+    0 4px 12px -6px rgba(22, 30, 48, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.host-tile {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #3b4454;
+  background: linear-gradient(180deg, #ffffff 0%, #edf1f8 100%);
+  box-shadow:
+    0 0 0 1px rgba(22, 30, 48, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.notification-content {
+  min-width: 0;
+  padding-top: 1px;
+}
+
+.notification-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: -0.01em;
+  color: #1b202c;
+}
+
+.notification-body {
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 15px;
+  color: #5d6575;
+}
+`
+
 function html(lang, theme) {
   const copy = COPY[lang]
   const traits = copy.traits
@@ -616,6 +891,61 @@ function html(lang, theme) {
   ].join(NL)
 }
 
+function detailHtml(lang) {
+  const copy = DETAIL_COPY[lang]
+  const rows = copy.rows
+    .map(([label, control, value]) => {
+      const controlHtml = control === 'value'
+        ? `<div class="detail-input">${value}</div>`
+        : `<div class="detail-toggle${value === true ? ' on' : ''}" aria-hidden="true"></div>`
+      return `<div class="setting-row"><span class="setting-label">${label}</span>${controlHtml}</div>`
+    })
+    .join(NL)
+
+  return [
+    '<!doctype html>',
+    `<html lang="${copy.htmlLang}">`,
+    `<head><meta charset="utf-8"><style>${DETAIL_STYLE}</style></head>`,
+    '<body>',
+    `<main class="detail" data-lang="${lang}">`,
+    '  <div class="detail-stage">',
+    '    <header class="detail-header">',
+    `      <h1 class="detail-title">${copy.title}</h1>`,
+    `      <p class="detail-subtitle">${copy.subtitle}</p>`,
+    '    </header>',
+    '    <section class="detail-body">',
+    `      <section class="settings-panel" aria-label="${copy.settingsLabel}">`,
+    `        <div class="settings-heading">${copy.settingsLabel}</div>`,
+    `        ${rows.replaceAll(NL, NL + '        ')}`,
+    '      </section>',
+    `      <div class="flow-arrow" aria-hidden="true">${DETAIL_ARROW}</div>`,
+    '      <article class="notification-card" aria-label="macOS notification">',
+    `        <div class="host-tile" aria-hidden="true">${HOST_GLYPH}</div>`,
+    '        <div class="notification-content">',
+    `          <div class="notification-title">${copy.notificationTitle}</div>`,
+    `          <div class="notification-body">${copy.notificationBody}</div>`,
+    '        </div>',
+    '      </article>',
+    '    </section>',
+    '  </div>',
+    '</main>',
+    '</body>',
+    '</html>',
+  ].join(NL)
+}
+
+/** Wrap the 2x WebP render in the fixed 640x300 self-contained preview SVG. */
+function detailSvg(webpPath) {
+  const base64 = fs.readFileSync(webpPath).toString('base64')
+  return [
+    '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300">',
+    '  <rect width="640" height="300" rx="16" fill="#f3f4f8"/>',
+    `  <image width="640" height="300" href="data:image/webp;base64,${base64}"/>`,
+    '</svg>',
+    '',
+  ].join(NL)
+}
+
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-cue-cover-'))
 const assets = path.join(ROOT, 'assets')
 fs.mkdirSync(assets, { recursive: true })
@@ -636,11 +966,29 @@ try {
       ], { stdio: 'ignore' })
       execFileSync('cwebp', ['-quiet', '-q', '92', '-m', '6', '-sharp_yuv', pngPath, '-o', outPath])
       process.stdout.write(path.relative(ROOT, outPath) + NL)
-      if (theme === 'light') {
-        const detail = path.join(ROOT, 'docs', lang === 'zh' ? 'preview.webp' : 'preview.en.webp')
-        execFileSync('cwebp', ['-quiet', '-q', '92', '-m', '6', '-sharp_yuv', '-resize', String(WIDTH), String(HEIGHT), pngPath, '-o', detail])
-      }
     }
+  }
+
+  for (const lang of ['zh', 'en']) {
+    const htmlPath = path.join(tempDir, `detail-${lang}.html`)
+    const pngPath = path.join(tempDir, `detail-${lang}.png`)
+    const webpPath = path.join(tempDir, `detail-${lang}.webp`)
+    const outPath = path.join(ROOT, 'docs', lang === 'zh' ? 'preview.zh.svg' : 'preview.svg')
+    fs.writeFileSync(htmlPath, detailHtml(lang))
+    execFileSync(CHROME, [
+      '--headless=new', '--disable-gpu', '--no-sandbox', '--disable-dev-shm-usage',
+      '--hide-scrollbars', '--no-first-run', '--force-color-profile=srgb',
+      '--default-background-color=00000000',
+      `--force-device-scale-factor=${SCALE}`,
+      `--window-size=${DETAIL_WIDTH},${DETAIL_HEIGHT}`,
+      `--user-data-dir=${path.join(tempDir, 'profile')}`,
+      `--screenshot=${pngPath}`, `file://${htmlPath}`,
+    ], { stdio: 'ignore' })
+    execFileSync('cwebp', [
+      '-quiet', '-q', '92', '-m', '6', '-sharp_yuv', pngPath, '-o', webpPath,
+    ])
+    fs.writeFileSync(outPath, detailSvg(webpPath))
+    process.stdout.write(path.relative(ROOT, outPath) + NL)
   }
 } finally {
   fs.rmSync(tempDir, { recursive: true, force: true })

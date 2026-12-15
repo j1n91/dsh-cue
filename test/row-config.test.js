@@ -105,7 +105,7 @@ test('the form registers under the plugin row key', () => {
   const { harness, RowConfig } = createForm()
   assert.equal(typeof RowConfig, 'function')
   assert.equal(harness.rowRegistration.name, 'plugins.row.config')
-  assert.equal(harness.rowRegistration.key, 'dsh-cue#dsh-cue')
+  assert.equal(harness.rowRegistration.key, 'dsh-cue#native-notifications')
   harness.dispose()
 })
 

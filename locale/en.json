@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Native notifications",
-    "description": "Native notifications when a turn finishes, hits the output limit, fails, or waits for an approval, answer, or plan review. One notification per session; quiet while the window is focused; approvals and questions wait 1.2 s. Four options and a test-notification button sit in the plugin row; no separate interface is added; sound and appearance follow macOS (tested on macOS only).",
-    "detail": "docs/DETAIL.en.md"
+    "description": "Native macOS notifications when a turn finishes or needs input; four inline options with no extra UI (macOS only).",
+    "detail": "docs/DETAIL.md"
   }
 }

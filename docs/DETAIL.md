@@ -1,1 +1,1 @@
-![dsh-cue：macOS 原生通知与插件行内配置](preview.webp)
+![Four inline options beside a macOS native notification](preview.svg)

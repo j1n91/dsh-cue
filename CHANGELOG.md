@@ -4,6 +4,32 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.2.0] - 2026-12-15
+
+### 变更
+
+- 组件 `id` 由 `dsh-cue` 改为 `native-notifications`，与行内配置键
+  `dsh-cue#native-notifications` 保持一致。**升级提示**：已安装旧版的用户升级后，原先
+  绑定在 `id: dsh-cue` 下的 4 项自定义开关会恢复默认一次，需要在插件行内配置中重新勾选。
+- DSH 详情图与 GitHub README 封面图分离：详情图按官方规范改为固定 `640×300`（32:15）
+  布局（左侧四项行内配置 → 向右箭头 → 右侧原生通知卡片）；先按 2x（`1280×600`）渲染
+  并压缩为高质量 WebP，再封装为自包含 SVG（内嵌 `data:image/webp;base64,...`，不含
+  脚本、样式、文本或外部引用），保证 Retina 屏锐利且绝不触发滚动条。按官方命名落地为
+  `docs/DETAIL.md` → `docs/preview.svg` 与 `docs/DETAIL.zh.md` → `docs/preview.zh.svg`，
+  并删除旧的 `docs/DETAIL.en.md`、`docs/preview.webp`、`docs/preview.en.webp`；4 张
+  GitHub README 封面图保持不变。
+- 精简 `locale/*.json` 的展示描述，并在 `package.json` 顶层显式声明
+  `"icon": "./icon.svg"`（保留 `exports["./icon"]`）。
+- 版本号升至 `0.2.0`；同步中英文架构文档的适用版本号与组件行配置键。
+
+### 文档与测试
+
+- 更新中英文详情文档与 `manifest` 测试：校验中英文 locale 与详情文档、预览 SVG
+  一一对应；预览 SVG 固定 `640×300`、自包含且无外部引用、中英文文件不同且合计
+  小于 1 MiB；补充英文元数据 sentence case 与句末标点校验。
+- 清除 README、架构文档、封面图脚本与测试中残留的旧文件名、旧尺寸、旧 row id 与
+  旧版本号。
+
 ## [0.1.6] - 2026-12-15
 
 ### 变更
@@ -164,6 +190,7 @@
 
 - 无打包器、无运行时依赖：Host 只用 Harness 自带的包，Client 是单个手写模块。
 
+[0.2.0]: https://github.com/j1n91/dsh-cue/compare/v0.1.6...v0.2.0
 [0.1.6]: https://github.com/j1n91/dsh-cue/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/j1n91/dsh-cue/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/j1n91/dsh-cue/compare/v0.1.3...v0.1.4
