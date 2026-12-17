@@ -20,7 +20,7 @@ test('manifest is publishable', () => {
   assert.match(manifest.repository.url, /github\.com\/j1n91\/dsh-cue/)
   assert.match(manifest.bugs.url, /github\.com\/j1n91\/dsh-cue/)
   assert.match(manifest.homepage, /github\.com\/j1n91\/dsh-cue/)
-  assert.equal(manifest.icon, './icon.svg')
+  assert.equal(manifest.icon, undefined, 'the icon is declared once through the ./icon export')
   assert.equal(manifest.exports['./icon'], './icon.svg')
   assert.equal(typeof manifest.engines.dsh, 'string')
   assert.notEqual(manifest.engines.dsh, '')

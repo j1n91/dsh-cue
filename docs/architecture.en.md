@@ -2,10 +2,10 @@
 
 [简体中文](architecture.md) · English
 
-Current for dsh-cue `0.2.0`. Notification delivery, click-to-open, the grace window,
-withdrawal, and inline settings were measured on macOS with DeepSeek Harness `0.3.0-rc.1`;
-the Host / Client contracts and locale lookup here were re-checked against the shipped
-sources of `0.3.0-rc.4` and are unchanged from rc.2 through rc.4, not retested end to end on rc.4.
+Current for dsh-cue `0.2.1`. Notification delivery, click-to-open, the grace window,
+withdrawal, and inline settings were measured on macOS with DeepSeek Harness `0.3.0-rc.1`
+and the plugin is used day to day on `0.3.0-rc.4`. The Host / Client contracts and locale
+lookup here were re-checked against the shipped sources of `0.3.0-rc.4` and are unchanged from rc.2 through rc.4.
 
 The README describes what the plugin does and how to use it. This document records why it
 is built this way: the behaviour measured on a real installation, the decisions those

@@ -55,7 +55,7 @@ The manifest has no platform gate. Windows and Linux can install and try it, but
 
 ## Install
 
-Requires the DeepSeek Harness 0.3.x desktop app and the DSH CLI. In **Plugins**, choose **Add plugin** and install `dsh-cue`, or run:
+Requires the DeepSeek Harness 0.3.x desktop app; the CLI commands below need a `dsh` executable on your PATH. In **Plugins**, choose **Add plugin → Install a third-party plugin** to install `dsh-cue`, or run:
 
 ```sh
 dsh plugin --profile desktop add dsh-cue
@@ -68,7 +68,7 @@ dsh plugin --profile desktop add github:j1n91/dsh-cue   # from GitHub
 dsh plugin --profile desktop add link:$PWD              # from a local checkout
 ```
 
-Update with `dsh plugin --profile desktop add dsh-cue@latest`. To remove it, switch the row off in Plugins first, then run `dsh plugin --profile desktop remove dsh-cue`.
+Update with `dsh plugin --profile desktop add dsh-cue@latest`. To remove it, switch the row off in **Plugins** first, then run `dsh plugin --profile desktop remove dsh-cue`.
 
 ## Settings
 
@@ -102,8 +102,8 @@ The row also has two diagnostic controls:
 
 ## Verification
 
-- Measured on macOS with DeepSeek Harness `0.3.0-rc.1`: notification delivery, click-to-open, the grace window, withdrawal, and inline settings.
-- The Host/Client contracts and locale lookup were re-checked against the shipped DeepSeek Harness `0.3.0-rc.4` sources: `uiSession.sessionStatus`, `projectionValues.dshCue` in the Session-list snapshot, locale resolution, and the plugin manifest conventions. The relevant packages have the same source from rc.2 through rc.4; this is not a new hands-on test on rc.4.
+- Used day to day on macOS with DeepSeek Harness `0.3.0-rc.4`; the full hands-on test record for notification delivery, click-to-open, the grace window, withdrawal, and inline settings comes from `0.3.0-rc.1`.
+- The Host/Client contracts and locale lookup were re-checked against the shipped DeepSeek Harness `0.3.0-rc.4` sources: `uiSession.sessionStatus`, `projectionValues.dshCue` in the Session-list snapshot, locale resolution, and the plugin manifest conventions. The relevant packages have the same source from rc.2 through rc.4.
 - Only macOS has been verified; Windows and Linux are untested, and the settings form shows the same scope note on non-macOS platforms.
 
 ## Architecture and license

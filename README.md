@@ -5,7 +5,7 @@
 [![Node.js](https://img.shields.io/badge/node-22%20%7C%2024-5f7a8c?style=flat-square)](https://nodejs.org/)
 [![License](https://img.shields.io/badge/license-MIT-7b8794?style=flat-square)](https://github.com/j1n91/dsh-cue/blob/main/LICENSE)
 
-DeepSeek Harness 的 macOS 通知插件。会话结束、出错，或者有授权、提问、方案评审在等你处理时，它会发一条系统通知；点通知会回到那个会话。插件不新增页面，配置就在 Plugins 页对应的行里。
+DeepSeek Harness 的 macOS 通知插件。会话结束、出错，或者有授权、提问、方案评审在等你处理时，它会发一条系统通知；点通知会回到那个会话。插件不新增页面，配置就在插件页对应的行里。
 
 适用于 DeepSeek Harness 0.3.x 桌面端 · [English](https://github.com/j1n91/dsh-cue/blob/main/README.en.md) · [更新日志](https://github.com/j1n91/dsh-cue/blob/main/CHANGELOG.md)
 
@@ -55,7 +55,7 @@ manifest 里没有平台限制，Windows 和 Linux 可以安装试用，但只�
 
 ## 安装
 
-需要 DeepSeek Harness 0.3.x 桌面端与 DSH CLI。在 **Plugins** 里选择 **Add plugin** 安装 `dsh-cue`，或在终端执行：
+需要 DeepSeek Harness 0.3.x 桌面端；下面的命令行安装需要可用的 `dsh` CLI。在 **插件** 页选择 **添加插件 → 安装第三方插件** 安装 `dsh-cue`，或在终端执行：
 
 ```sh
 dsh plugin --profile desktop add dsh-cue
@@ -68,11 +68,11 @@ dsh plugin --profile desktop add github:j1n91/dsh-cue   # 从 GitHub 安装
 dsh plugin --profile desktop add link:$PWD              # 从本地 checkout 安装
 ```
 
-更新用 `dsh plugin --profile desktop add dsh-cue@latest`。卸载时先在 Plugins 里关闭这一行，再执行 `dsh plugin --profile desktop remove dsh-cue`。
+更新用 `dsh plugin --profile desktop add dsh-cue@latest`。卸载时先在 **插件** 页停用这一行，再执行 `dsh plugin --profile desktop remove dsh-cue`。
 
 ## 配置
 
-打开 **Plugins → 原生通知**，直接修改下面四项，改动作用于下一次决策；已经进入宽限计时的请求沿用开始时读到的延迟。
+打开 **插件 → 原生通知**，直接修改下面四项，改动作用于下一次决策；已经进入宽限计时的请求沿用开始时读到的延迟。
 
 | 选项 | 默认 | 行为 |
 | --- | --- | --- |
@@ -102,8 +102,8 @@ dsh plugin --profile desktop add link:$PWD              # 从本地 checkout 安
 
 ## 验证范围
 
-- 在 macOS + DeepSeek Harness `0.3.0-rc.1` 上实机测试过：通知发送、点击打开、宽限、撤回和行内配置。
-- Host/Client 契约和 locale 解析对照 DeepSeek Harness `0.3.0-rc.4` 的随附源码复核过，涉及 `uiSession.sessionStatus`、会话列表的 `projectionValues.dshCue`、locale 解析和插件 manifest 约定。相关包在 rc.2 到 rc.4 之间源码没有变化；没有在 rc.4 上重新做实机测试。
+- 在 macOS + DeepSeek Harness `0.3.0-rc.4` 上日常使用；通知发送、点击打开、宽限、撤回和行内配置的完整实机测试记录来自 `0.3.0-rc.1`。
+- Host/Client 契约和 locale 解析对照 DeepSeek Harness `0.3.0-rc.4` 的随附源码复核过，涉及 `uiSession.sessionStatus`、会话列表的 `projectionValues.dshCue`、locale 解析和插件 manifest 约定。相关包在 rc.2 到 rc.4 之间源码没有变化。
 - 只在 macOS 上测过；Windows 和 Linux 没有实测，非 macOS 平台的配置区也会显示同样的范围说明。
 
 ## 架构与许可

@@ -4,6 +4,24 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.2.1] - 2026-12-17
+
+### 变更
+
+- 重绘 `icon.svg`、4 张 README 封面与 2 张插件详情预览图；详情预览补上测试通知按钮与状态，
+  并把安全边距统一到 32 px。
+- README 精简为「会提醒什么 / 何时保持安静 / 通知里有什么 / 不包含什么」，补充权限与数据边界，
+  并同步 rc.4 日常使用与源码复核口径。
+- 中文 README 改用 DSH 中文界面标签；`locale/*.json` 的描述补齐出错、输出达上限与方案评审，
+  `package.json` 描述改为英文。
+- 图标只通过 `exports["./icon"]` 声明，移除顶层重复字段。
+- 版本号升至 `0.2.1`；同步中英文架构文档的适用版本与验证范围。
+
+### 文档与测试
+
+- 更新 `manifest` 测试：图标只允许 `./icon` 导出；其余版本、CHANGELOG、locale、预览 SVG
+  与封面断言保持不变。
+
 ## [0.2.0] - 2026-12-15
 
 ### 变更
@@ -190,6 +208,7 @@
 
 - 无打包器、无运行时依赖：Host 只用 Harness 自带的包，Client 是单个手写模块。
 
+[0.2.1]: https://github.com/j1n91/dsh-cue/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/j1n91/dsh-cue/compare/v0.1.6...v0.2.0
 [0.1.6]: https://github.com/j1n91/dsh-cue/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/j1n91/dsh-cue/compare/v0.1.4...v0.1.5
