@@ -564,9 +564,9 @@ html, body {
 
 .detail-header {
   position: absolute;
-  left: 30px;
-  top: 24px;
-  right: 30px;
+  left: 32px;
+  top: 32px;
+  right: 32px;
 }
 
 .detail-title {
@@ -595,20 +595,20 @@ html, body {
 
 .detail-body {
   position: absolute;
-  left: 30px;
-  right: 30px;
-  top: 88px;
-  bottom: 22px;
+  left: 32px;
+  right: 32px;
+  top: 92px;
+  bottom: 32px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .settings-panel {
   flex: none;
   width: 286px;
-  padding: 10px 12px 9px;
+  padding: 8px 12px;
   border-radius: 15px;
   background: #ffffff;
   border: 1px solid rgba(15, 23, 42, 0.07);
@@ -622,10 +622,10 @@ html, body {
 .settings-heading {
   font-size: 10.5px;
   font-weight: 600;
-  line-height: 13px;
+  line-height: 12px;
   letter-spacing: 0.005em;
   color: #727b8c;
-  margin-bottom: 3px;
+  margin-bottom: 2px;
   white-space: nowrap;
 }
 
@@ -634,7 +634,7 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 28px;
+  height: 26px;
 }
 
 .setting-row + .setting-row { border-top: 1px solid rgba(15, 23, 42, 0.045); }
@@ -705,13 +705,13 @@ html, body {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 4px;
-  padding-top: 8px;
+  margin-top: 3px;
+  padding-top: 6px;
   border-top: 1px solid rgba(15, 23, 42, 0.06);
 }
 
 .btn-capsule {
-  height: 24px;
+  height: 22px;
   padding: 0 10px;
   border-radius: 999px;
   background: #ffffff;
