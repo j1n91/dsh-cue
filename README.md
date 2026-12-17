@@ -102,7 +102,7 @@ dsh plugin --profile desktop add link:$PWD              # 从本地 checkout 安
 
 ## 验证范围
 
-- 在 macOS + DeepSeek Harness `0.3.0-rc.4` 上日常使用；通知发送、点击打开、宽限、撤回和行内配置的完整实机测试记录来自 `0.3.0-rc.1`。
+- 在 macOS + DeepSeek Harness `0.3.0-rc.4` 上实机复核了插件页图标、详情预览、行内配置与通知行为；更早的完整测试记录来自 `0.3.0-rc.1`。
 - Host/Client 契约和 locale 解析对照 DeepSeek Harness `0.3.0-rc.4` 的随附源码复核过，涉及 `uiSession.sessionStatus`、会话列表的 `projectionValues.dshCue`、locale 解析和插件 manifest 约定。相关包在 rc.2 到 rc.4 之间源码没有变化。
 - 只在 macOS 上测过；Windows 和 Linux 没有实测，非 macOS 平台的配置区也会显示同样的范围说明。
 

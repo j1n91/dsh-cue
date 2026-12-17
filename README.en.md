@@ -102,7 +102,7 @@ The row also has two diagnostic controls:
 
 ## Verification
 
-- Used day to day on macOS with DeepSeek Harness `0.3.0-rc.4`; the full hands-on test record for notification delivery, click-to-open, the grace window, withdrawal, and inline settings comes from `0.3.0-rc.1`.
+- Hands-on checks on macOS with DeepSeek Harness `0.3.0-rc.4` covered the Plugins page, detail preview, inline settings, and notification behavior; the earlier full test record comes from `0.3.0-rc.1`.
 - The Host/Client contracts and locale lookup were re-checked against the shipped DeepSeek Harness `0.3.0-rc.4` sources: `uiSession.sessionStatus`, `projectionValues.dshCue` in the Session-list snapshot, locale resolution, and the plugin manifest conventions. The relevant packages have the same source from rc.2 through rc.4.
 - Only macOS has been verified; Windows and Linux are untested, and the settings form shows the same scope note on non-macOS platforms.
 
