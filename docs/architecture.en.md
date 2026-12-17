@@ -5,7 +5,7 @@
 Current for dsh-cue `0.2.0`. Notification delivery, click-to-open, the grace window,
 withdrawal, and inline settings were measured on macOS with DeepSeek Harness `0.3.0-rc.1`;
 the Host / Client contracts and locale lookup here were re-checked against the shipped
-sources of `0.3.0-rc.2`, not retested end to end on rc.2.
+sources of `0.3.0-rc.4` and are unchanged from rc.2 through rc.4, not retested end to end on rc.4.
 
 The README describes what the plugin does and how to use it. This document records why it
 is built this way: the behaviour measured on a real installation, the decisions those
@@ -41,8 +41,8 @@ These are observations, not assumptions. Each one rules out an otherwise reasona
 | A background window keeps `visibilityState === 'visible'`. | Observed. | Silence cannot use `visibilityState`; it must use `document.hasFocus()`. |
 | macOS attributes a notification to the sending bundle, and a notification sent before the permission decision is dropped while `Notification.permission` still reads `granted`. | Recorded in [dsh-notice's channel ADR](https://github.com/ECHOUniverse/dsh-notice/blob/HEAD/docs/adr/0001-notification-channel.md) with `usernoted` logs. | The first alert can be silently missing. This is a documented limitation, not a bug to paper over. |
 | The approval and question waterfalls are claimed by the official UI before a late-loaded third-party bundle runs. | [dsh-notice's pending-interaction ADR](https://github.com/ECHOUniverse/dsh-notice/blob/HEAD/docs/adr/0003-pending-interactions-over-waterfall.md). | Do not register waterfall listeners. Read the published `uiSession.sessionStatus` instead. |
-| `sessionStatus` exposes `running` plus one `pendingInteraction` whose `kind` is `approval`, `question`, or `plan-review`; a plan review is a question whose intent is `plan-review`. | Read from the shipped `dsh-client-ui-session-status`, `dsh-client-ui-user-questions`, and `dsh-plan-mode` sources of `0.3.0-rc.2`. | Six notification cases map to two sources, not six listeners. |
-| The Host-wide Session control stream delivers every client-visible projection, including units declared `summary: false`, into the Client's Session-list snapshot (`projectionValues`). | Read from the shipped `dsh-api-session-controller` and `dsh-session-projection` sources and READMEs of `0.3.0-rc.2`. | The Client can read `dshCue` from `sessions.list` without holding a Session reference or subscribing to its face. |
+| `sessionStatus` exposes `running` plus one `pendingInteraction` whose `kind` is `approval`, `question`, or `plan-review`; a plan review is a question whose intent is `plan-review`. | Read from the shipped `dsh-client-ui-session-status`, `dsh-client-ui-user-questions`, and `dsh-plan-mode` sources of `0.3.0-rc.4`. | Six notification cases map to two sources, not six listeners. |
+| The Host-wide Session control stream delivers every client-visible projection, including units declared `summary: false`, into the Client's Session-list snapshot (`projectionValues`). | Read from the shipped `dsh-api-session-controller` and `dsh-session-projection` sources and READMEs of `0.3.0-rc.4`. | The Client can read `dshCue` from `sessions.list` without holding a Session reference or subscribing to its face. |
 | Locale files are found through a language chain: `zh-CN` → `zh-CN.json` (also the upper-case region variant) → `zh.json` → `en.json`. | Read from `dsh-plugin-detail`. | One `locale/zh.json` serves every Chinese locale id. |
 | `dsh.compatibility` is not read by this release; `engines.dsh` alone gates a plugin. | Read from `dsh-app-boot`'s `evaluatePluginCompatibility`. | Do not ship a compatibility map. It would be dead metadata. |
 | `dsh.bundle.platforms` refuses installation on other Host platforms with `unsupported-platform`. | Read from `dsh-plugin-manager`. | A `darwin` gate would block untested platforms outright; the plugin documents macOS instead. |

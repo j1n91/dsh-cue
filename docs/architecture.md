@@ -3,8 +3,8 @@
 简体中文 · [English](architecture.en.md)
 
 适用于 dsh-cue `0.2.0`。通知发送、点击唤起、宽限、撤回与行内配置在 macOS + DeepSeek Harness
-`0.3.0-rc.1` 上实机验证；Host / Client 契约与 locale 解析按 `0.3.0-rc.2` 随附源码核对，
-不是在 rc.2 上的完整复测。
+`0.3.0-rc.1` 上实机验证；Host / Client 契约与 locale 解析按 `0.3.0-rc.4` 随附源码复核，
+相关接口在 rc.2 到 rc.4 之间没有变化，但不是 rc.4 上的完整实机复测。
 
 README 说明这个插件做什么、怎么用；本文记录**为什么这么设计**：真实安装环境下实测到的行为、这些实测倒逼出的架构决策，以及随之而来的取舍。写给之后要改动本插件的人，避免在不知情的情况下破坏已经手工验证过的行为。
 
@@ -34,8 +34,8 @@ README 说明这个插件做什么、怎么用；本文记录**为什么这么�
 | 后台窗口的 `visibilityState` 仍为 `'visible'`。 | 本机实测。 | 聚焦静默不能用 `visibilityState`，必须用 `document.hasFocus()`。 |
 | macOS 会把通知归属到发送它的应用 bundle；在用户完成授权前发出的通知会被静默丢弃，同时 `Notification.permission` 仍显示 `granted`。 | [dsh-notice 通道 ADR](https://github.com/ECHOUniverse/dsh-notice/blob/HEAD/docs/adr/0001-notification-channel.md) 中的 `usernoted` 日志。 | 首次授权前的第一条提醒可能丢失。这是如实记录的系统限制，而非需要掩盖的 bug。 |
 | 授权与提问的 waterfall 会先被官方 UI 认领，后加载的第三方插件收不到。 | [dsh-notice 待处理交互 ADR](https://github.com/ECHOUniverse/dsh-notice/blob/HEAD/docs/adr/0003-pending-interactions-over-waterfall.md)。 | 不注册 waterfall 监听，改为订阅官方 UI 发布的 `uiSession.sessionStatus`。 |
-| `sessionStatus` 暴露 `running` 以及单条 `pendingInteraction`（`kind` 为 `approval`、`question` 或 `plan-review`；方案评审本质是 intent 为 `plan-review` 的提问）。 | 核对 `0.3.0-rc.2` 随附的 `dsh-client-ui-session-status`、`dsh-client-ui-user-questions` 与 `dsh-plan-mode` 源码。 | 6 种通知场景归口到 2 个数据源，而不是 6 个监听器。 |
-| Host 全局 Session 控制流会把所有 client-visible 投影（包括声明 `summary: false` 的）交给客户端，并保存在会话列表快照的 `projectionValues` 中。 | 核对 `0.3.0-rc.2` 随附的 `dsh-api-session-controller`、`dsh-session-projection` 源码与 README。 | 客户端可以直接从 `sessions.list` 读取 `dshCue`，不必持有单个会话引用或订阅其 face。 |
+| `sessionStatus` 暴露 `running` 以及单条 `pendingInteraction`（`kind` 为 `approval`、`question` 或 `plan-review`；方案评审本质是 intent 为 `plan-review` 的提问）。 | 核对 `0.3.0-rc.4` 随附的 `dsh-client-ui-session-status`、`dsh-client-ui-user-questions` 与 `dsh-plan-mode` 源码。 | 6 种通知场景归口到 2 个数据源，而不是 6 个监听器。 |
+| Host 全局 Session 控制流会把所有 client-visible 投影（包括声明 `summary: false` 的）交给客户端，并保存在会话列表快照的 `projectionValues` 中。 | 核对 `0.3.0-rc.4` 随附的 `dsh-api-session-controller`、`dsh-session-projection` 源码与 README。 | 客户端可以直接从 `sessions.list` 读取 `dshCue`，不必持有单个会话引用或订阅其 face。 |
 | 语言包按回退链查找：`zh-CN` → `zh-CN.json`（含大写地区变体）→ `zh.json` → `en.json`。 | 核对 `dsh-plugin-detail` 源码。 | 一份 `locale/zh.json` 即可覆盖所有中文地区标识。 |
 | 当前版本不读取 `dsh.compatibility`，仅由 `engines.dsh` 做版本门槛校验。 | 核对 `dsh-app-boot` 的 `evaluatePluginCompatibility`。 | 不附带兼容性映射表，避免留下死元数据。 |
 | `dsh.bundle.platforms` 会在其他宿主平台上直接报 `unsupported-platform` 并拒绝安装。 | 核对 `dsh-plugin-manager` 源码。 | 写死 `darwin` 会一刀切拦住未测平台；改为在文档中明确仅 macOS 实测。 |
