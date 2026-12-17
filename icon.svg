@@ -1,15 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
-  <defs>
-    <linearGradient id="dsh-cue-pill" x1="6" y1="10" x2="29" y2="29" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#6480ff"/>
-      <stop offset="100%" stop-color="#4462f7"/>
-    </linearGradient>
-    <linearGradient id="dsh-cue-dot" x1="25" y1="6" x2="32" y2="13" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#809aff"/>
-      <stop offset="100%" stop-color="#4d6bfe"/>
-    </linearGradient>
-  </defs>
-  <rect x="8.5" y="26.5" width="19" height="4.5" rx="2.25" fill="url(#dsh-cue-pill)" fill-opacity="0.32"/>
-  <path d="M10.5 11H22.48A6.2 6.2 0 0 0 31.47 14.94A6.5 6.5 0 0 1 25.5 24H10.5A6.5 6.5 0 0 1 10.5 11Z" fill="url(#dsh-cue-pill)"/>
-  <circle cx="28.5" cy="9.5" r="4" fill="url(#dsh-cue-dot)"/>
+  <rect x="4.25" y="20.6" width="27.5" height="9.5" rx="4.75" fill="#4d6bfe"/>
+  <circle cx="25.45" cy="11.2" r="5.3" fill="#4d6bfe"/>
 </svg>
