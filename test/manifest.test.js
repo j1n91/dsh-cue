@@ -15,7 +15,7 @@ test('manifest is publishable', () => {
   assert.match(manifest.version, SEMVER, 'the version is a legal semver string')
   assert.equal(manifest.private, undefined, 'a private package cannot be published')
   assert.equal(manifest.publishConfig?.access, 'public')
-  assert.equal(manifest.license, 'MIT')
+  assert.equal(manifest.license, 'SEE LICENSE IN LICENSE')
   assert.equal(manifest.author, 'j1n91')
   assert.match(manifest.repository.url, /github\.com\/j1n91\/dsh-cue/)
   assert.match(manifest.bugs.url, /github\.com\/j1n91\/dsh-cue/)
@@ -26,6 +26,25 @@ test('manifest is publishable', () => {
   assert.notEqual(manifest.engines.dsh, '')
   assert.equal(Array.isArray(manifest.keywords) && manifest.keywords.length > 0, true)
   assert.equal(manifest.keywords.length <= 10, true, 'keywords stay a short list, not a wall')
+})
+
+test('the license is the MITNC-1.0 text and both READMEs advertise it', () => {
+  const license = read('LICENSE')
+  assert.match(license, /^MIT \+ NO CLAUDE License \(MITNC-1\.0\)\n/)
+  assert.match(license, /^SPDX-License-Identifier: LicenseRef-MITNC-1\.0$/m)
+  assert.match(license, /^Copyright \(c\) 2026 j1n91$/m)
+  assert.match(license, /^2\. NO CLAUDE EXCLUSION AND RESERVATION OF RIGHTS\.$/m)
+  assert.match(license, /^3\. DISCLAIMER\.$/m)
+  assert.equal(license.includes('The Shop'), false, 'the upstream placeholder is replaced')
+  for (const doc of ['README.md', 'README.en.md']) {
+    const text = read(doc)
+    assert.match(
+      text,
+      /\[!\[License: MITNC-1\.0\]\(https:\/\/img\.shields\.io\/badge\/license-MITNC--1\.0-7b8794\?style=flat-square\)\]\(https:\/\/github\.com\/j1n91\/dsh-cue\/blob\/main\/LICENSE\)/,
+      `${doc} carries the MITNC-1.0 badge`,
+    )
+    assert.equal(text.includes('badge/license-MIT-'), false, `${doc} no longer advertises MIT`)
+  }
 })
 
 test('the changelog documents the version the manifest ships', () => {

@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/dsh-cue?style=flat-square&color=5b7b99)](https://www.npmjs.com/package/dsh-cue)
 [![CI](https://img.shields.io/github/actions/workflow/status/j1n91/dsh-cue/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/j1n91/dsh-cue/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/badge/node-22%20%7C%2024-5f7a8c?style=flat-square)](https://nodejs.org/)
-[![License](https://img.shields.io/badge/license-MIT-7b8794?style=flat-square)](https://github.com/j1n91/dsh-cue/blob/main/LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-7b8794?style=flat-square)](https://github.com/j1n91/dsh-cue/blob/main/LICENSE)
 
 DeepSeek Harness 的 macOS 通知插件。会话结束、出错，或者有授权、提问、方案评审在等你处理时，它会发一条系统通知；点通知会回到那个会话。插件不新增页面，配置就在插件页对应的行里。
 
@@ -109,6 +109,6 @@ dsh plugin --profile desktop add link:$PWD              # 从本地 checkout 安
 ## 架构与许可
 
 - 架构说明：[docs/architecture.md](https://github.com/j1n91/dsh-cue/blob/main/docs/architecture.md) · [English](https://github.com/j1n91/dsh-cue/blob/main/docs/architecture.en.md)
-- 许可：[MIT](https://github.com/j1n91/dsh-cue/blob/main/LICENSE)
+- 许可：[MITNC-1.0](https://github.com/j1n91/dsh-cue/blob/main/LICENSE)（MIT + NO CLAUDE：排除 Anthropic 及其关联方的源码可用许可，非 OSI 开源）
 
-dsh-cue 是独立的开源社区插件，与 DeepSeek 及 DeepSeek Harness 官方没有任何隶属、合作、背书或授权关系。文中提及的产品名称与商标仅用于说明兼容性，归各自权利人所有。
+dsh-cue 是独立的源码可用社区插件，与 DeepSeek 及 DeepSeek Harness 官方没有任何隶属、合作、背书或授权关系。文中提及的产品名称与商标仅用于说明兼容性，归各自权利人所有。

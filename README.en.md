@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/dsh-cue?style=flat-square&color=5b7b99)](https://www.npmjs.com/package/dsh-cue)
 [![CI](https://img.shields.io/github/actions/workflow/status/j1n91/dsh-cue/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/j1n91/dsh-cue/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/badge/node-22%20%7C%2024-5f7a8c?style=flat-square)](https://nodejs.org/)
-[![License](https://img.shields.io/badge/license-MIT-7b8794?style=flat-square)](https://github.com/j1n91/dsh-cue/blob/main/LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-7b8794?style=flat-square)](https://github.com/j1n91/dsh-cue/blob/main/LICENSE)
 
 Native macOS notifications for DeepSeek Harness. When a session finishes, fails, or has an approval, question, or plan review waiting for you, the plugin shows one system notification; clicking it opens that session. It adds no page of its own; the settings live in the plugin's row on the Plugins page.
 
@@ -109,6 +109,6 @@ The row also has two diagnostic controls:
 ## Architecture and license
 
 - Architecture notes: [docs/architecture.en.md](https://github.com/j1n91/dsh-cue/blob/main/docs/architecture.en.md) · [简体中文](https://github.com/j1n91/dsh-cue/blob/main/docs/architecture.md)
-- License: [MIT](https://github.com/j1n91/dsh-cue/blob/main/LICENSE)
+- License: [MITNC-1.0](https://github.com/j1n91/dsh-cue/blob/main/LICENSE) (MIT + NO CLAUDE: source-available terms excluding Anthropic and its affiliates; not OSI open source)
 
-dsh-cue is an independent open-source community plugin. It is not affiliated with, endorsed by, sponsored by, or authorized by DeepSeek or the DeepSeek Harness team. Product names and trademarks mentioned here describe compatibility only and belong to their respective owners.
+dsh-cue is an independent source-available community plugin. It is not affiliated with, endorsed by, sponsored by, or authorized by DeepSeek or the DeepSeek Harness team. Product names and trademarks mentioned here describe compatibility only and belong to their respective owners.

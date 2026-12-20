@@ -2,7 +2,7 @@
 
 [简体中文](architecture.md) · English
 
-Current for dsh-cue `0.2.1`. Notification delivery, click-to-open, the grace window,
+Current for dsh-cue `0.3.0`. Notification delivery, click-to-open, the grace window,
 withdrawal, and inline settings were measured on macOS with DeepSeek Harness `0.3.0-rc.1`;
 the Plugins page, detail preview, inline settings, and notification behavior were re-checked
 on `0.3.0-rc.4`. The Host / Client contracts and locale lookup here were re-checked against

@@ -2,7 +2,7 @@
 
 简体中文 · [English](architecture.en.md)
 
-适用于 dsh-cue `0.2.1`。通知发送、点击唤起、宽限、撤回与行内配置在 macOS + DeepSeek Harness
+适用于 dsh-cue `0.3.0`。通知发送、点击唤起、宽限、撤回与行内配置在 macOS + DeepSeek Harness
 `0.3.0-rc.1` 上完整实机验证，并在 `0.3.0-rc.4` 上复核了插件页、详情预览、行内配置与通知行为；
 Host / Client 契约与 locale 解析按 `0.3.0-rc.4` 随附源码复核，相关接口在 rc.2 到 rc.4 之间没有变化。
 

@@ -4,6 +4,22 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.3.0] - 2026-12-20
+
+### 变更
+
+- 许可由 MIT 改为 [MIT + NO CLAUDE License (MITNC-1.0)](https://github.com/the-shop/mitnc)：
+  在 MIT 式授权之上排除 Anthropic, PBC 及其关联方、代表其行事者与其控制的模型和产品。
+  这是源码可用许可，不是 OSI 开源许可；已发布的 0.2.1 及更早版本仍按 MIT 提供。
+- `LICENSE` 换成 MITNC-1.0 全文并保留 `j1n91` 版权行；`package.json` 的 `license` 改为
+  `SEE LICENSE IN LICENSE`，版本号升至 `0.3.0`。
+- 中英文 README 的许可徽章与许可链接改指 `MITNC-1.0`，并把「开源」措辞改为「源码可用」；
+  中英文架构文档的适用版本同步为 `0.3.0`。
+
+### 文档与测试
+
+- `manifest` 测试改为断言新的 `license` 字段，并核对 `LICENSE` 全文与两份 README 的许可徽章。
+
 ## [0.2.1] - 2026-12-17
 
 ### 变更
@@ -208,6 +224,7 @@
 
 - 无打包器、无运行时依赖：Host 只用 Harness 自带的包，Client 是单个手写模块。
 
+[0.3.0]: https://github.com/j1n91/dsh-cue/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/j1n91/dsh-cue/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/j1n91/dsh-cue/compare/v0.1.6...v0.2.0
 [0.1.6]: https://github.com/j1n91/dsh-cue/compare/v0.1.5...v0.1.6
