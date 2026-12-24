@@ -4,6 +4,14 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.3.4] - 2026-12-24
+
+### 文档
+
+- 重写中英文 README：开头直接写明「要求 `0.3.0-rc.1` 或更新，不设上界」，删掉重复的
+  版本说明与实现细节（181 code point、checkpoint、500 ms 投影检查等），配置入口改为
+  详情页的「设置」标签。
+
 ## [0.3.3] - 2026-12-24
 
 ### 变更
