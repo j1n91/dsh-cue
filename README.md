@@ -55,7 +55,7 @@ manifest 里没有平台限制，Windows 和 Linux 可以安装试用，但只�
 
 ## 安装
 
-需要 DeepSeek Harness 0.3.x 桌面端；下面的命令行安装需要可用的 `dsh` CLI。在 **插件** 页选择 **添加插件 → 安装第三方插件** 安装 `dsh-cue`，或在终端执行：
+需要 DeepSeek Harness `0.3.0-rc.1` 或更新的桌面端（不设版本上界，跟随后续版本）；下面的命令行安装需要可用的 `dsh` CLI。在 **插件** 页选择 **添加插件 → 安装第三方插件** 安装 `dsh-cue`，或在终端执行：
 
 ```sh
 dsh plugin --profile desktop add dsh-cue

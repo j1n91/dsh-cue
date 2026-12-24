@@ -4,6 +4,25 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.3.1] - 2026-12-24
+
+### 变更
+
+- `engines.dsh` 由 `^0.3.0-rc.1` 放宽为无上限的 `>=0.3.0-rc.1`：前者在 0.x 上等于
+  `<0.4.0`，`0.4.0-alpha.1` 被排除，DSH 会跳过整个组合包（`rows` 为空，Host 投影与
+  Client 半侧都不加载）。去掉上界后不再随 DSH 每次发布被拒绝，代价是未来的破坏性变更
+  不会被版本检查提前拦下，只能靠运行时暴露。本次对照 0.4.0-alpha.1 随附源码逐项复核了
+  插件用到的接口：`sessionProjections.register`、会话列表的 `projectionValues`、
+  `uiSession.sessionStatus` 的快照、`plugins.row.config` slot、`connection/reset` 事件
+  均未变化。
+- 客户端 `inject` 的关联服务键由 `uiSession.sessionStatus` 改为 `uiSession:sessionStatus`。
+  0.4 起 Cordis 用 `:` 作为关联服务键分隔符，旧的点号写法目前由 `normalizeServiceName`
+  静默兼容，但该兼容会在后续破坏性发布中移除。
+
+### 文档与测试
+
+- 架构文档的适用版本同步为 `0.3.1`，并记录 0.4.0-alpha.1 的接口复核口径。
+
 ## [0.3.0] - 2026-12-20
 
 ### 变更

@@ -2,11 +2,16 @@
 
 [简体中文](architecture.md) · English
 
-Current for dsh-cue `0.3.0`. Notification delivery, click-to-open, the grace window,
+Current for dsh-cue `0.3.1`. Notification delivery, click-to-open, the grace window,
 withdrawal, and inline settings were measured on macOS with DeepSeek Harness `0.3.0-rc.1`;
 the Plugins page, detail preview, inline settings, and notification behavior were re-checked
 on `0.3.0-rc.4`. The Host / Client contracts and locale lookup here were re-checked against
-the shipped sources of `0.3.0-rc.4` and are unchanged from rc.2 through rc.4.
+the shipped sources of `0.3.0-rc.4` and are unchanged from rc.2 through rc.4. From `0.3.1`
+`engines.dsh` declares a lower bound only, and the same contracts were re-checked against the shipped
+`0.4.0-alpha.1` sources: `sessionProjections.register`, the Session-list `projectionValues`,
+the `uiSession.sessionStatus` snapshot, the `plugins.row.config` slot, and `connection/reset`
+are unchanged. The Client `inject` now uses the `:` associated-service key, because 0.4 keeps
+the dotted form only as a silent `normalizeServiceName` compatibility.
 
 The README describes what the plugin does and how to use it. This document records why it
 is built this way: the behaviour measured on a real installation, the decisions those

@@ -55,7 +55,7 @@ The manifest has no platform gate. Windows and Linux can install and try it, but
 
 ## Install
 
-Requires the DeepSeek Harness 0.3.x desktop app; the CLI commands below need a `dsh` executable on your PATH. In **Plugins**, choose **Add plugin → Install a third-party plugin** to install `dsh-cue`, or run:
+Requires DeepSeek Harness `0.3.0-rc.1` or newer, with no upper bound; the CLI commands below need a `dsh` executable on your PATH. In **Plugins**, choose **Add plugin → Install a third-party plugin** to install `dsh-cue`, or run:
 
 ```sh
 dsh plugin --profile desktop add dsh-cue

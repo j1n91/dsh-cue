@@ -383,7 +383,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['sessions', 'uiSession', 'uiSession.sessionStatus'],
+      inject: ['sessions', 'uiSession', 'uiSession:sessionStatus'],
       apply(ctx, config) {
         if (typeof Notification === 'undefined') return
 
