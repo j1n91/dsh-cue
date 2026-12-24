@@ -4,6 +4,15 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.3.2] - 2026-12-24
+
+### 修复
+
+- `@deepseek-ai/schemastery` 与 `zod` 从 optional peer 移入 `dependencies`。只声明为
+  optional peer 时 pnpm 不会为 profile 安装它们，而 Host 从 profile 的包作用域解析裸模块，
+  于是 `index.js` 的顶层 `import` 以 `ERR_MODULE_NOT_FOUND` 失败，插件行无法激活。
+  DSH 自带插件（`dsh-tool-todo`、`dsh-goal`）同样把 schemastery 放在 `dependencies`。
+
 ## [0.3.1] - 2026-12-24
 
 ### 变更
