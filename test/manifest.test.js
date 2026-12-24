@@ -189,12 +189,11 @@ test('the bundle manifest stays minimal and host-owned', () => {
   assert.equal(manifest.dsh.compatibility, undefined, 'the compatibility map is no longer read')
 })
 
-test('the patch inserts one semantic component row named dsh-cue', () => {
+test('the patch inserts one component row whose id is the package name', () => {
   const patch = read('cordis.patch.yml')
   assert.equal((patch.match(/- insert:/g) ?? []).length, 1)
-  assert.match(patch, /id: native-notifications/)
+  assert.match(patch, /id: dsh-cue\b/)
   assert.match(patch, /name: dsh-cue/)
-  assert.doesNotMatch(patch, /id: dsh-cue/)
 })
 
 test('the icon is a self-contained 36×36 SVG', () => {

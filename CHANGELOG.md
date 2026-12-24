@@ -4,6 +4,19 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循
 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.3.3] - 2026-12-24
+
+### 变更
+
+- 配置入口从 `plugins.row.config` 移到 `plugins.bundle.config`：打开插件详情页的「设置」
+  标签即可直接看到四项开关，不再需要点进组件行。`plugins.bundle.config` 不向组件传
+  `form`，因此表单改为通过 `configForms.get('dsh-cue')` 读取该 entry 的共享配置表单，
+  订阅其 `getSnapshot()`，写入仍走 `mutate()`；entry 尚未写入任何配置时用 schema
+  默认值渲染，而不是留空。
+- row id 由 `native-notifications` 改为 `dsh-cue`（与包名一致），这是
+  `plugins.bundle.config` 的 `entryKey` 能命中该 entry 的前提。已安装用户的四条设置会
+  回到默认值。
+
 ## [0.3.2] - 2026-12-24
 
 ### 修复

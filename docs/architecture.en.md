@@ -9,7 +9,7 @@ on `0.3.0-rc.4`. The Host / Client contracts and locale lookup here were re-chec
 the shipped sources of `0.3.0-rc.4` and are unchanged from rc.2 through rc.4. From `0.3.1`
 `engines.dsh` declares a lower bound only, and the same contracts were re-checked against the shipped
 `0.4.0-alpha.1` sources: `sessionProjections.register`, the Session-list `projectionValues`,
-the `uiSession.sessionStatus` snapshot, the `plugins.row.config` slot, and `connection/reset`
+the `uiSession.sessionStatus` snapshot, the `plugins.bundle.config` slot, and `connection/reset`
 are unchanged. The Client `inject` now uses the `:` associated-service key, because 0.4 keeps
 the dotted form only as a silent `normalizeServiceName` compatibility.
 
@@ -269,7 +269,7 @@ reason to re-run the suite and the manual check, not to guess.
 | `sessions.list.byId[].retainedBy.mainView` | Which session is in view, for precise withdrawal | Replace `currentSessionId`. |
 | `sessions.list` snapshot's `byId[].projectionValues.dshCue` (delivered by the Host-wide control stream) | Reading each session's cue | Replace `scanCues`, the baseline logic, and the projection self-check. |
 | `sessions.list.byId[].origin` | Recognising subagent sessions to filter their pending interactions | Update `isSubagent` and its tests. |
-| `plugins.row.config` slot with key `dsh-cue#native-notifications` and `form.state` / `form.mutate` | The inline four-option form and diagnostic/test controls | The form disappears; notifications keep working by design. |
+| `plugins.bundle.config` slot with key `dsh-cue` (the package name, which is also the row id) and `form.state` / `form.mutate` | The four-option form and diagnostic/test controls at the top of the detail page | The form disappears; notifications keep working by design. |
 | `window.__ModuleLoader__.load` wrapper | Loading the Client at all | Edit the wrapper by hand. |
 | `Notification` constructor, `onclick`, `onclose` | Showing, opening, withdrawing | Re-measure before changing the notification policy. |
 

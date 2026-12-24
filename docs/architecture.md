@@ -7,7 +7,7 @@
 Host / Client 契约与 locale 解析按 `0.3.0-rc.4` 随附源码复核，相关接口在 rc.2 到 rc.4 之间没有变化。
 `0.3.1` 起 `engines.dsh` 只设下界、不设上界，并按 `0.4.0-alpha.1` 随附源码复核了同一批契约：
 `sessionProjections.register`、会话列表 `projectionValues`、`uiSession.sessionStatus` 快照、
-`plugins.row.config` slot 与 `connection/reset` 均未变化；客户端 `inject` 改用 `:` 关联服务键，
+`plugins.bundle.config` slot 与 `connection/reset` 均未变化；客户端 `inject` 改用 `:` 关联服务键，
 因为 0.4 起 `normalizeServiceName` 只对旧的点号写法做静默兼容。
 
 README 说明这个插件做什么、怎么用；本文记录**为什么这么设计**：真实安装环境下实测到的行为、这些实测倒逼出的架构决策，以及随之而来的取舍。写给之后要改动本插件的人，避免在不知情的情况下破坏已经手工验证过的行为。
@@ -160,7 +160,7 @@ README 说明这个插件做什么、怎么用；本文记录**为什么这么�
 | `sessions.list.byId[].retainedBy.mainView` | 判断当前正在查看的会话，用于精准撤回 | 替换 `currentSessionId`。 |
 | `sessions.list` 快照里的 `byId[].projectionValues.dshCue`（由 Host 全局控制流下发） | 读取每个会话的 cue | 替换 `scanCues`、基线逻辑与投影缺失自检。 |
 | `sessions.list.byId[].origin` | 判断子代理会话，过滤其待处理交互 | 更新 `isSubagent` 与相关测试。 |
-| `plugins.row.config` 插槽（key 为 `dsh-cue#native-notifications`）及 `form.state` / `form.mutate` | 行内四项配置与诊断/测试通知控件 | 表单会消失，但通知核心按设计不受影响。 |
+| `plugins.bundle.config` 插槽（key 为包名 `dsh-cue`，与 row id 相同）及 `form.state` / `form.mutate` | 详情页顶部的四项配置与诊断/测试通知控件 | 表单会消失，但通知核心按设计不受影响。 |
 | `window.__ModuleLoader__.load` 包装层 | 加载客户端代码 | 手工适配包装层。 |
 | `Notification` 构造函数、`onclick`、`onclose` | 展示、跳转与撤回通知 | 调整通知策略前先重新实测。 |
 

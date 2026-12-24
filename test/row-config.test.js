@@ -101,11 +101,11 @@ const buttonByText = (root, text) => findAll(
 const statusNode = (root) => findAll(root, (node) => node.props.id === 'dsh-cue-test-status')[0]
 const flush = () => new Promise((resolve) => setImmediate(resolve))
 
-test('the form registers under the plugin row key', () => {
+test('the form registers under the bundle configuration key', () => {
   const { harness, RowConfig } = createForm()
   assert.equal(typeof RowConfig, 'function')
-  assert.equal(harness.rowRegistration.name, 'plugins.row.config')
-  assert.equal(harness.rowRegistration.key, 'dsh-cue#native-notifications')
+  assert.equal(harness.rowRegistration.name, 'plugins.bundle.config')
+  assert.equal(harness.rowRegistration.key, 'dsh-cue')
   harness.dispose()
 })
 
@@ -118,7 +118,7 @@ test('renders nothing outside the page seat or before the form is ready', () => 
   assert.equal(render(RowConfig, { view: 'page', form: { mutate() {} } }), null, 'a form with no state')
   assert.equal(render(RowConfig, { view: 'page', form: { state: null, mutate() {} } }), null, 'a null state')
   assert.equal(render(RowConfig, { view: 'page', form: ready({}, { status: 'loading' }) }), null, 'a form that is not ready')
-  assert.equal(render(RowConfig, { view: 'page', form: { state: { status: 'ready' }, mutate() {} } }), null, 'a ready form with no value')
+  assert.notEqual(render(RowConfig, { view: 'page', form: { state: { status: 'ready' }, mutate() {} } }), null, 'a ready form with no stored value renders the defaults')
   assert.equal(render(RowConfig, { view: 'page', form: { state: { status: 'ready', value: null }, mutate() {} } }), null, 'a null value')
   harness.dispose()
 })

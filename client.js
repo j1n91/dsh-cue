@@ -8,7 +8,7 @@
  * a missing projection after a Session leaves running.
  *
  * The configuration form is a separate, optional contribution to the Plugins page's
- * `plugins.row.config` slot. It is installed through `ctx.inject`, so a future slot-contract
+ * `plugins.bundle.config` slot. It is installed through `ctx.inject`, so a future slot-contract
  * change that makes it fail can only lose the form, never the notifications.
  *
  * Measured behaviour this code encodes (this installation):
@@ -28,8 +28,8 @@ window.__ModuleLoader__.load({
     const MISSING_PROJECTION_DELAY = 500
     /** Pending-interaction kinds this plugin may hold a notification for. */
     const PENDING = ['approval', 'question']
-    /** The Plugins page's row-configuration key: `<package>#<row id>`. */
-    const ROW_KEY = 'dsh-cue#native-notifications'
+    /** The Plugins page's bundle-configuration key: the package name, which is also the row id. */
+    const ROW_KEY = 'dsh-cue'
 
     /**
      * A tiny external store for view-local state that React reads through
@@ -52,6 +52,9 @@ window.__ModuleLoader__.load({
         },
       }
     }
+
+    /** A subscription that never fires: the page-owned form has no observable of its own. */
+    const noopSubscribe = () => () => {}
 
     /** Whether the renderer identifies itself as macOS; unknown platforms stay quiet. */
     const onMac = () => {
@@ -141,9 +144,10 @@ window.__ModuleLoader__.load({
      * Build the row-configuration view.
      * @param locale - the Client locale service, for the active language and its changes.
      * @param diagnostics - the row-shared projection diagnosis store.
+     * @param hostForm - the entry's shared configuration form, read through `configForms`.
      * @returns the component.
      */
-    const buildRowConfig = (locale, diagnostics) => {
+    const buildRowConfig = (locale, diagnostics, hostForm) => {
       const React = require('react')
       const h = React.createElement
       const testStatus = createStore('')
@@ -230,11 +234,20 @@ window.__ModuleLoader__.load({
         const words = COPY[languageOf(snapshot)]
         const projectionMissing = React.useSyncExternalStore(diagnostics.subscribe, diagnostics.get)
         const testState = React.useSyncExternalStore(testStatus.subscribe, testStatus.get)
-        const form = props?.form
+        // The bundle seat passes no `form`; the entry's shared form arrives through configForms.
+        const form = props?.form ?? hostForm
+        // A shared form notifies on every accepted write; the page-owned one does not, and its
+        // owner re-renders the seat instead.
+        const formState = React.useSyncExternalStore(
+          form?.subscribe ? (listener) => form.subscribe(listener) : noopSubscribe,
+          form?.getSnapshot ? () => form.getSnapshot() : () => form?.state,
+        )
         if (props?.view !== 'page' || form === undefined || form === null) return null
-        const state = form.state
-        if (state?.status !== 'ready' || state.value === undefined || state.value === null) return null
-        const values = state.value
+        const state = formState
+        // An entry that has never been edited has no stored value; its schema defaults still
+        // render, so a missing value is an empty configuration rather than an absent form.
+        if (state?.status !== 'ready' || state.value === null) return null
+        const values = state.value ?? {}
         const writable = state.writable !== false
 
         const commit = (field, value) => {
@@ -742,13 +755,13 @@ window.__ModuleLoader__.load({
 
         // The configuration form is optional: a slot-contract change may cost this page,
         // never the notifications above. Its failures stay contained here.
-        ctx.inject(['slots', 'locale'], (scope) => {
+        ctx.inject(['slots', 'locale', 'configForms'], (scope) => {
           try {
-            const RowConfig = buildRowConfig(scope.locale, diagnostics)
-            scope.effect(() => scope.slots.inject('plugins.row.config', () => scope.slots.register({
-              name: 'plugins.row.config',
+            const RowConfig = buildRowConfig(scope.locale, diagnostics, scope.configForms?.get?.(ROW_KEY))
+            scope.effect(() => scope.slots.inject('plugins.bundle.config', () => scope.slots.register({
+              name: 'plugins.bundle.config',
               key: ROW_KEY,
-            }, RowConfig)), 'dsh-cue: row configuration')
+            }, RowConfig)), 'dsh-cue: bundle configuration')
           } catch {
             // Without the form the plugin keeps notifying; configuration stays in the profile patch.
           }
