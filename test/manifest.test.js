@@ -22,8 +22,7 @@ test('manifest is publishable', () => {
   assert.match(manifest.homepage, /github\.com\/j1n91\/dsh-cue/)
   assert.equal(manifest.icon, undefined, 'the icon is declared once through the ./icon export')
   assert.equal(manifest.exports['./icon'], './icon.svg')
-  assert.equal(typeof manifest.engines.dsh, 'string')
-  assert.notEqual(manifest.engines.dsh, '')
+  assert.equal(manifest.engines.dsh, '>=0.4.0-alpha.1')
   assert.equal(Array.isArray(manifest.keywords) && manifest.keywords.length > 0, true)
   assert.equal(manifest.keywords.length <= 10, true, 'keywords stay a short list, not a wall')
 })
@@ -49,11 +48,19 @@ test('the license is the MITNC-1.0 text and both READMEs advertise it', () => {
 
 test('the changelog documents the version the manifest ships', () => {
   const heading = `## [${manifest.version}]`
+  const link = `[${manifest.version}]:`
   const lines = read('CHANGELOG.md').split('\n')
   assert.equal(
     lines.some((line) => line.startsWith(heading)),
     true,
     `CHANGELOG.md contains ${heading}`,
+  )
+  const definition = lines.find((line) => line.startsWith(link))
+  assert.notEqual(definition, undefined, `CHANGELOG.md defines the ${link} compare link`)
+  assert.match(
+    definition,
+    /^\[[^\]]+\]:\s+https:\/\/github\.com\/j1n91\/dsh-cue\/(?:compare|releases)\//u,
+    'the link definition points at the repository',
   )
 })
 
@@ -65,12 +72,19 @@ test('every export points at a plain packaged path', () => {
   }
 })
 
-test('the files whitelist covers runtime, docs, and nothing else', () => {
+test('the files whitelist covers runtime, store docs, and nothing else', () => {
   const listed = manifest.files
-  for (const required of ['index.js', 'client.js', 'lib', 'cordis.patch.yml', 'locale/*.json', 'docs', 'icon.svg', 'README.md', 'README.en.md', 'CHANGELOG.md', 'LICENSE']) {
-    assert.equal(listed.includes(required), true, `files includes ${required}`)
+  // Only what the plugin and the store detail page need; contributor notes stay out.
+  const storeDocs = ['docs/DETAIL.md', 'docs/DETAIL.zh.md', 'docs/preview.svg', 'docs/preview.zh.svg']
+  const required = [
+    'index.js', 'client.js', 'lib', 'cordis.patch.yml', 'locale/*.json',
+    ...storeDocs,
+    'icon.svg', 'README.md', 'README.en.md', 'CHANGELOG.md', 'LICENSE',
+  ]
+  for (const entry of required) {
+    assert.equal(listed.includes(entry), true, `files includes ${entry}`)
   }
-  for (const forbidden of ['test', 'test/', '.gitignore']) {
+  for (const forbidden of ['test', 'test/', '.gitignore', 'docs', 'docs/architecture.md', 'docs/architecture.en.md', 'assets']) {
     assert.equal(listed.includes(forbidden), false, `files excludes ${forbidden}`)
   }
   for (const entry of listed) {
@@ -146,7 +160,7 @@ test('the detail previews are a self-contained 640×300 English/Chinese SVG pair
   assert.deepEqual(
     files,
     ['DETAIL.md', 'DETAIL.zh.md', 'architecture.en.md', 'architecture.md', 'preview.svg', 'preview.zh.svg'],
-    'docs ships only the bilingual detail documents, architecture docs, and preview SVGs',
+    'the docs directory holds the bilingual detail documents, architecture docs, and preview SVGs',
   )
   const pair = ['docs/preview.svg', 'docs/preview.zh.svg']
   const sources = []

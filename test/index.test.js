@@ -1,11 +1,9 @@
 /**
  * Covers the real `index.js` without installing anything.
  *
- * The Host half imports `@deepseek-ai/schemastery` and `zod`, which the DSH Host provides at
- * runtime and which this package deliberately does not vendor. A `node:module` loader hook
- * answers those two specifiers with chainable stubs, so the real module graph is loaded and
- * the projection unit is registered against a fake context. Nothing is installed, and no
- * `node_modules` tree appears.
+ * The Host half imports `@deepseek-ai/schemastery` and `zod` from `dependencies`. A
+ * `node:module` loader hook serves chainable stubs for both, so the real `index.js` runs
+ * against a fake context without installing anything.
  */
 
 import assert from 'node:assert/strict'
@@ -45,7 +43,7 @@ export const z = {
 }
 `
 
-/** The two peer specifiers, and the stub module each one resolves to. */
+/** The two schema package specifiers, and the stub module each one resolves to. */
 const STUBS = {
   '@deepseek-ai/schemastery': SCHEMASTERY_STUB,
   zod: ZOD_STUB,
@@ -53,7 +51,7 @@ const STUBS = {
 
 const stubUrl = (specifier) => `data:text/javascript,${encodeURIComponent(STUBS[specifier])}`
 
-/** Answer the two peers with stubs; every other specifier resolves as usual. */
+/** Answer the two schema packages with stubs; every other specifier resolves as usual. */
 const resolveStub = (specifier, context, nextResolve) => (
   STUBS[specifier] === undefined
     ? nextResolve(specifier, context)

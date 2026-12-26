@@ -104,7 +104,7 @@ window.__ModuleLoader__.load({
         testPending: '正在请求通知权限…',
         testTitle: 'dsh-cue 测试通知',
         testBody: '看到这条通知，说明系统通知权限与发送通道正常。',
-        projectionMissing: '未在会话列表中收到 dshCue 投影值，通知可能不会触发；可能受 DSH 版本变更影响。',
+        projectionMissing: '未能从 DSH 读取会话状态，通知可能不会触发；通常是 DSH 升级导致接口变化（dshCue）。',
         platformNote: '当前仅在 macOS 上验证，Windows / Linux 下的行为未实测。',
       },
       en: {
@@ -120,7 +120,7 @@ window.__ModuleLoader__.load({
         testPending: 'Requesting notification permission…',
         testTitle: 'dsh-cue test notification',
         testBody: 'If you can see this, system notification permission and delivery are working.',
-        projectionMissing: 'No dshCue projection value is arriving in the Session list, so notifications may not fire. This may be caused by a DSH version change.',
+        projectionMissing: 'Could not read the session state from DSH, so notifications may not fire; usually a DSH upgrade changed the interface (dshCue).',
         platformNote: 'Verified only on macOS; Windows and Linux behaviour is untested.',
       },
     }

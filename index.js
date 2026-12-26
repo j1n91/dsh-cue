@@ -16,7 +16,7 @@ import { z as zod } from 'zod'
 
 import { cachedView, flagsOf, fold, initialState, viewOf } from './lib/turn.js'
 
-/** Four switches, all live, all rendered by the plugin's own row form. */
+/** Four live settings — three switches and one numeric delay — rendered by the detail page's Settings form. */
 export const Config = z.object({
   silentWhenFocused: z.boolean().default(true).volatile()
     .description('Stay silent while the window has focus.'),

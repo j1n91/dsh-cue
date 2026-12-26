@@ -2,25 +2,22 @@
  * Render the four README cover images (zh/en x light/dark) and the two DSH plugin detail
  * cards (zh/en) with zero npm dependencies.
  *
- * Visual language:
- *   - Cold alabaster / deep obsidian grounds with a single #4d6bfe accent.
- *   - README covers lead with a compact two-line headline on the left; the right side
- *     carries the two real product surfaces: native notification cards and the plugin's
- *     inline four-option settings card. Surfaces are separated by 1px hairlines, subtle
- *     tonal steps, and soft ambient shadows instead of decorative gradients.
- *   - Detail cards use the same sans-serif hierarchy and surface recipes on the fixed
- *     640x300 canvas. DSH already shows the plugin icon and package name above the image,
- *     so the card does not repeat them.
+ * Design principles:
+ *   - Clarity over spectacle: flat neutral surfaces, crisp hairlines, disciplined spacing,
+ *     and direct product artifacts (real notification banners + real four-option Settings
+ *     surface matching client.js verbatim). No fake window chrome, traffic lights, menu
+ *     bars, glowing gradients, or marketing pills.
+ *   - Local open-source typography only: Inter Variable (Latin), Source Han Sans SC VF
+ *     (Simplified Chinese), and JetBrainsMono Nerd Font Mono (code/numbers).
+ *   - Detail cards (640x300) omit the plugin title and slogan DSH already renders above
+ *     the image, focusing on the four settings, two realistic notifications, when alerts
+ *     fire, and the click-to-open / one-per-session behavior.
  *
  * Chrome renders a 1280x680 logical cover at deviceScaleFactor 2 (2560x1360 physical pixels).
  * Detail cards render at 640x300 logical pixels with deviceScaleFactor 2 (1280x600 physical
  * pixels), compress that 2x render to a high-quality WebP, and wrap the unchanged WebP as a
- * base64 data URL in a self-contained 640x300 SVG. DSH serves the SVG to an <img>, so the
- * fixed canvas never overflows the detail document while Retina displays stay sharp. Cover
- * files live under assets/, deliberately outside package.json's files whitelist; detail SVGs
- * live under docs/ beside their packaged DETAIL documents.
- *
- * All six exports use lossy high-quality WebP (-q 92 -m 6 -sharp_yuv).
+ * base64 data URL in a self-contained 640x300 SVG. All six exports use lossy high-quality
+ * WebP (-q 92 -m 6 -sharp_yuv).
  *
  * Usage: node scripts/render-covers.mjs
  */
@@ -33,6 +30,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const CWEBP = ['/opt/homebrew/bin/cwebp', '/usr/local/bin/cwebp'].find((bin) => fs.existsSync(bin)) ?? 'cwebp'
 const WIDTH = 1280
 const HEIGHT = 680
 const DETAIL_WIDTH = 640
@@ -45,61 +43,66 @@ const iconAt = (size) => RAW_ICON
   .replace('width="36" height="36"', 'width="' + size + '" height="' + size + '"')
 
 const HOST_GLYPH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M7.5 8.5L11.5 12L7.5 15.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 15.5H17" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-opacity="0.55"/></svg>'
+const HOST_GLYPH_SM = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M7.5 8.5L11.5 12L7.5 15.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 15.5H17" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-opacity="0.55"/></svg>'
 
-const DETAIL_ARROW = '<svg width="26" height="16" viewBox="0 0 26 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 8H24.5M18.5 2L24.5 8L18.5 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+const CHECK_GLYPH = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M3.5 8.3L6.6 11.4L12.5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+const CHECK_GLYPH_SM = '<svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M3.5 8.3L6.6 11.4L12.5 5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
-const COPY = {
+const COVER_COPY = {
   zh: {
     htmlLang: 'zh-CN',
-    eyebrow: 'DeepSeek Harness · macOS',
+    pkg: 'dsh-cue',
+    eyebrow: 'DeepSeek Harness Desktop · macOS',
     headline: '原生系统通知，<br>不加界面。',
-    subhead: '会话结束或等你回应时，发一条 macOS 通知。<br>配置就在插件行内，不新增页面。',
-    cardTitle: '原生通知',
-    package: 'dsh-cue',
+    subhead: '回合结束、出错，或等你确认、回答、评审时发一条通知。<br>点击直达对应会话；所有设置都在详情页里。',
+    notifSectionLabel: 'macOS 原生通知示例',
+    notifRule: '点击通知直达会话 · 一会话仅留一条',
+    settingsSectionLabel: '插件 → 原生通知 → 设置',
+    settingsCount: '4 项设置',
     rows: [
-      ['窗口聚焦时保持安静', 'switch', true],
-      ['授权与提问的延迟（毫秒）', 'value', '1200'],
-      ['也通知子代理会话', 'switch', false],
-      ['附带回复摘要', 'switch', true],
+      ['窗口聚焦时保持安静', '窗口在前台时跳过通知，不打断正在看的你。', 'switch', true],
+      ['授权与提问的延迟（毫秒）', '等待这么久仍未处理才提醒；期间已被放行或回答的绝不出现。', 'value', '1200'],
+      ['也通知子代理会话', '子代理通常是短暂的后台工作，默认不打扰。', 'switch', false],
+      ['附带回复摘要', '正文附带最后一段回复的纯文本摘要。', 'switch', true],
     ],
     testButton: '发送测试通知',
     testStatus: '已发送测试通知',
     notifications: [
-      ['重构导出模块 · 已完成', '流式写入已拆出，全部测试通过，公开接口未变。'],
-      ['依赖升级 · 等待回答', '是否连同主版本一并升级？'],
+      ['回合结束 · 已完成 / 输出达上限 / 出错', '重构导出模块 · 已完成', '现在', '流式写入已拆出，全部测试通过，公开接口未变。'],
+      ['等待交互 · 等待确认 / 等待回答 / 方案待评审', '依赖升级 · 等待回答', '1 分钟前', '是否连同主版本一并升级？'],
     ],
   },
   en: {
     htmlLang: 'en',
-    eyebrow: 'DeepSeek Harness · macOS',
-    headline: 'Native macOS alerts.<br>No extra UI.',
-    subhead: 'One macOS notification when a turn finishes<br>or needs you. Settings live in the plugin row.',
-    cardTitle: 'Native notifications',
-    package: 'dsh-cue',
+    pkg: 'dsh-cue',
+    eyebrow: 'DeepSeek Harness Desktop · macOS',
+    headline: 'Native macOS notifications.<br>No extra UI.',
+    subhead: 'Notifies when a turn finishes, fails, or waits for your input.<br>Click to open that session; tune four options in Settings.',
+    notifSectionLabel: 'macOS notifications',
+    notifRule: 'Click to open session · Max 1 per session',
+    settingsSectionLabel: 'Plugins → Native notifications → Settings',
+    settingsCount: '4 options',
     rows: [
-      ['Stay quiet while focused', 'switch', true],
-      ['Approval and question delay (ms)', 'value', '1200'],
-      ['Notify for subagent sessions', 'switch', false],
-      ['Include a reply excerpt', 'switch', true],
+      ['Stay quiet while focused', 'Skip notifications while the window is in front.', 'switch', true],
+      ['Approval and question delay (ms)', 'Wait this long before notifying; anything handled inside it never appears.', 'value', '1200'],
+      ['Notify for subagent sessions', 'Subagent work is usually short background work, silent by default.', 'switch', false],
+      ['Include a reply excerpt', 'Attach a plain-text excerpt of the last reply to the body.', 'switch', true],
     ],
     testButton: 'Send test notification',
     testStatus: 'Test notification sent',
     notifications: [
-      ['Refactor export module · Finished', 'Writer split out; tests pass; API unchanged.'],
-      ['Upgrade dependencies · Answer needed', 'Include major version bumps?'],
+      ['Turn outcome · Finished / Output limit / Failed', 'Refactor export module · Finished', 'now', 'Writer split out; all tests pass; API unchanged.'],
+      ['Waiting on you · Approval / Answer / Plan review', 'Upgrade dependencies · Answer needed', '1m ago', 'Include major version bumps?'],
     ],
   },
 }
 
-/** Copy for the compact DSH plugin-detail cards; the page already supplies title and icon. */
+/** Compact 640x300 DSH plugin-detail cards; DSH renders icon, title, and summary above. */
 const DETAIL_COPY = {
   zh: {
     htmlLang: 'zh-CN',
-    title: '原生系统通知，不加界面。',
-    subtitle: '回合结束或等你回应时，发一条 macOS 通知。',
-    notificationTitle: '重构导出模块 · 已完成',
-    notificationBody: '测试全部通过，公开接口未变。',
-    settingsLabel: '行内四项配置',
+    settingsHeader: '详情页 · 设置',
+    settingsPkg: 'dsh-cue',
     rows: [
       ['窗口聚焦时保持安静', 'switch', true],
       ['授权与提问的延迟（毫秒）', 'value', '1200'],
@@ -108,14 +111,16 @@ const DETAIL_COPY = {
     ],
     testButton: '发送测试通知',
     testStatus: '已发送测试通知',
+    notifications: [
+      ['回合结束（完成 · 达上限 · 出错）', '重构导出模块 · 已完成', '现在', '流式写入已拆出，全部测试通过。'],
+      ['等待交互（确认 · 回答 · 评审）', '依赖升级 · 等待回答', '1 分钟前', '是否连同主版本一并升级？'],
+    ],
+    footerHint: '点击通知直达会话 · 一会话仅留一条',
   },
   en: {
     htmlLang: 'en',
-    title: 'Native macOS alerts. No extra UI.',
-    subtitle: 'One macOS notification when a turn finishes or needs you.',
-    notificationTitle: 'Refactor module · Finished',
-    notificationBody: 'Tests pass; no API changes.',
-    settingsLabel: 'Four inline options',
+    settingsHeader: 'Detail · Settings',
+    settingsPkg: 'dsh-cue',
     rows: [
       ['Stay quiet while focused', 'switch', true],
       ['Approval and question delay (ms)', 'value', '1200'],
@@ -124,14 +129,18 @@ const DETAIL_COPY = {
     ],
     testButton: 'Send test notification',
     testStatus: 'Test notification sent',
+    notifications: [
+      ['Turn outcome (Finished · Limit · Failed)', 'Refactor module · Finished', 'now', 'Writer split out; all tests pass.'],
+      ['Waiting on you (Approval · Answer · Review)', 'Upgrade deps · Answer needed', '1m ago', 'Include major version bumps?'],
+    ],
+    footerHint: 'Click to open session · Max 1 per session',
   },
 }
 
-const STYLE = `
+const COVER_STYLE = `
 :root {
-  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", sans-serif;
-  --font-text: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
-  --font-mono: "SF Mono", ui-monospace, Menlo, monospace;
+  --font-sans: "Inter Variable", "Source Han Sans SC VF", sans-serif;
+  --font-mono: "JetBrainsMono Nerd Font Mono", "Source Han Sans SC VF", monospace;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -140,7 +149,7 @@ html, body {
   width: 1280px;
   height: 680px;
   overflow: hidden;
-  font-family: var(--font-text);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -150,314 +159,331 @@ html, body {
   position: relative;
   width: 1280px;
   height: 680px;
-  overflow: hidden;
+  padding: 52px 60px;
+  display: grid;
+  grid-template-columns: 524px 1fr;
+  gap: 52px;
+  align-items: center;
+  background: var(--canvas);
+  color: var(--ink);
   user-select: none;
 }
 
 .stage[data-theme="light"] {
-  --bg-base: #f7f8fb;
-  --bg-field:
-    radial-gradient(760px 560px at 82% 16%, rgba(77, 107, 254, 0.075), transparent 68%),
-    radial-gradient(620px 520px at 20% 100%, rgba(150, 170, 208, 0.13), transparent 70%),
-    linear-gradient(180deg, #fbfbfd 0%, #f4f6fa 100%);
-
+  --canvas: #eff1f5;
+  --rule: #d9dde5;
+  --surface: #ffffff;
+  --surface-subtle: #f7f8fa;
+  --tile-bg: #f1f3f6;
+  --tile-border: #dde1e8;
+  --tile-fg: #262c36;
+  --border: #d5dae2;
+  --divider: #e9ecf1;
+  --ink: #12151b;
+  --ink-secondary: #434b59;
+  --ink-muted: #5a6474;
   --accent: #4d6bfe;
-  --accent-soft: rgba(77, 107, 254, 0.075);
-  --accent-border: rgba(77, 107, 254, 0.16);
-
-  --text-primary: #191b20;
-  --text-secondary: #4c5463;
-  --text-muted: #6e7686;
-
-  --card-bg: rgba(255, 255, 255, 0.88);
-  --card-border: rgba(15, 23, 42, 0.08);
-  --card-divider: rgba(15, 23, 42, 0.06);
-  --card-shadow:
-    0 28px 56px -28px rgba(20, 32, 64, 0.22),
-    0 3px 10px -4px rgba(15, 23, 42, 0.05);
-
-  --toggle-off: #d6dce7;
-  --toggle-on: #4d6bfe;
-
-  --input-bg: #ffffff;
-  --input-border: rgba(15, 23, 42, 0.10);
+  --toggle-off: #c8ced8;
+  --input-bg: #f9fafb;
+  --input-border: #ccd2dc;
   --btn-bg: #ffffff;
-  --btn-border: rgba(15, 23, 42, 0.11);
-  --btn-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --btn-text: #1b1d22;
-
-  --notif-bg: rgba(255, 255, 255, 0.74);
-  --notif-border: rgba(15, 23, 42, 0.07);
-  --notif-shadow:
-    0 24px 48px -26px rgba(20, 32, 64, 0.24),
-    0 3px 10px -4px rgba(15, 23, 42, 0.05);
-  --notif-title: #16181d;
-  --notif-body: #414958;
-
-  --host-tile-bg: linear-gradient(180deg, #ffffff 0%, #eef2f9 100%);
-  --host-tile-border: rgba(15, 23, 42, 0.08);
-  --host-tile-fg: #3b4454;
+  --btn-border: #c8cfd9;
+  --btn-text: #161a22;
+  --success: #166534;
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05), 0 4px 12px -6px rgba(16, 24, 40, 0.08);
+  --shadow-notif: 0 1px 2px rgba(16, 24, 40, 0.06), 0 6px 16px -8px rgba(16, 24, 40, 0.11);
 }
 
 .stage[data-theme="dark"] {
-  --bg-base: #080a0f;
-  --bg-field:
-    radial-gradient(760px 560px at 82% 16%, rgba(77, 107, 254, 0.13), transparent 68%),
-    radial-gradient(620px 520px at 20% 100%, rgba(58, 76, 112, 0.14), transparent 72%),
-    linear-gradient(180deg, #0b0d13 0%, #07090d 100%);
-
-  --accent: #4d6bfe;
-  --accent-soft: rgba(77, 107, 254, 0.14);
-  --accent-border: rgba(77, 107, 254, 0.24);
-
-  --text-primary: #f3f5fa;
-  --text-secondary: #aab4c6;
-  --text-muted: #7f899c;
-
-  --card-bg: rgba(17, 20, 28, 0.88);
-  --card-border: rgba(255, 255, 255, 0.10);
-  --card-divider: rgba(255, 255, 255, 0.07);
-  --card-shadow:
-    0 30px 64px -26px rgba(0, 0, 0, 0.78),
-    0 4px 14px -6px rgba(0, 0, 0, 0.36);
-
-  --toggle-off: #333c4c;
-  --toggle-on: #4d6bfe;
-
-  --input-bg: rgba(9, 12, 18, 0.62);
-  --input-border: rgba(255, 255, 255, 0.11);
-  --btn-bg: rgba(255, 255, 255, 0.055);
-  --btn-border: rgba(255, 255, 255, 0.12);
-  --btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
-  --btn-text: #eef1f7;
-
-  --notif-bg: rgba(26, 31, 43, 0.78);
-  --notif-border: rgba(255, 255, 255, 0.12);
-  --notif-shadow:
-    0 26px 54px -24px rgba(0, 0, 0, 0.80),
-    0 4px 12px -4px rgba(0, 0, 0, 0.35);
-  --notif-title: #f5f7fb;
-  --notif-body: #c8d1e0;
-
-  --host-tile-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.06));
-  --host-tile-border: rgba(255, 255, 255, 0.14);
-  --host-tile-fg: #dce4f2;
+  --canvas: #0e1014;
+  --rule: #252b36;
+  --surface: #181c23;
+  --surface-subtle: #13161c;
+  --tile-bg: #232832;
+  --tile-border: #333a48;
+  --tile-fg: #dfe4ec;
+  --border: #2e3440;
+  --divider: #232833;
+  --ink: #f2f4f7;
+  --ink-secondary: #abb4c2;
+  --ink-muted: #8c96a6;
+  --accent: #5b77ff;
+  --toggle-off: #3a4251;
+  --input-bg: #111419;
+  --input-border: #363e4c;
+  --btn-bg: #21262f;
+  --btn-border: #38404e;
+  --btn-text: #eef0f4;
+  --success: #6ee7a0;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.40), 0 6px 18px -8px rgba(0, 0, 0, 0.55);
+  --shadow-notif: 0 1px 2px rgba(0, 0, 0, 0.45), 0 8px 20px -10px rgba(0, 0, 0, 0.60);
 }
 
-.stage-bg {
+/* Subtle vertical guide separating overview copy from live product artifacts */
+.col-rule {
   position: absolute;
-  inset: 0;
-  background-color: var(--bg-base);
-  background-image: var(--bg-field);
+  left: 610px;
+  top: 56px;
+  bottom: 56px;
+  width: 1px;
+  background: var(--rule);
 }
 
-/* LEFT COLUMN: brand, a decisive two-line headline, one supporting statement. */
-.brand-col {
-  position: absolute;
-  left: 72px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 500px;
+/* LEFT COLUMN: concise identity, plain-spoken title and description */
+.intro-col {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  z-index: 2;
 }
 
-.brand-top {
+.brand-row {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-bottom: 38px;
+  margin-bottom: 34px;
+}
+
+.brand-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .brand-meta {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .brand-name {
-  font-family: var(--font-display);
-  font-size: 24px;
+  font-family: var(--font-mono);
+  font-size: 19px;
   font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-  color: var(--text-primary);
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--ink);
 }
 
 .brand-eyebrow {
   font-size: 13px;
-  font-weight: 500;
-  line-height: 1.35;
-  letter-spacing: -0.005em;
-  color: var(--text-muted);
-}
-
-.brand-headline {
-  font-family: var(--font-display);
-  font-size: 62px;
-  font-weight: 600;
-  letter-spacing: -0.045em;
-  line-height: 1.08;
-  color: var(--text-primary);
-  margin-bottom: 24px;
-  white-space: nowrap;
-}
-
-.stage[data-lang="en"] .brand-headline {
-  font-size: 52px;
-  line-height: 1.06;
-  letter-spacing: -0.04em;
-}
-
-.brand-subhead {
-  font-size: 18px;
   font-weight: 400;
-  line-height: 1.55;
-  letter-spacing: -0.012em;
-  color: var(--text-secondary);
+  line-height: 1.3;
+  color: var(--ink-muted);
+}
+
+.headline {
+  font-size: 50px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.16;
+  color: var(--ink);
+  margin-bottom: 22px;
   white-space: nowrap;
 }
 
-/* RIGHT COLUMN: the two real product surfaces, separated by air. */
-.notif-stack {
-  position: absolute;
-  right: 80px;
-  top: 60px;
-  width: 436px;
+.stage[data-lang="en"] .headline {
+  font-size: 40px;
+  letter-spacing: -0.032em;
+  line-height: 1.17;
+}
+
+.subhead {
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.65;
+  letter-spacing: -0.005em;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.stage[data-lang="en"] .subhead {
+  font-size: 15.5px;
+  line-height: 1.6;
+}
+
+/* RIGHT COLUMN: notification examples + real four-option Settings panel */
+.artifacts-col {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+
+.artifact-group {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.section-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 4px;
+}
+
+.section-title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.section-meta {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.section-meta.mono {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.notif-list {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  z-index: 4;
-  font-family: var(--font-text);
+}
+
+.notif-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.notif-trigger {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  line-height: 1.3;
+  padding-left: 2px;
 }
 
 .notif-card {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 16px 18px;
-  min-height: 78px;
-  border-radius: 20px;
-  background: var(--notif-bg);
-  border: 1px solid var(--notif-border);
-  box-shadow: var(--notif-shadow);
-  -webkit-backdrop-filter: blur(28px) saturate(150%);
-  backdrop-filter: blur(28px) saturate(150%);
+  gap: 13px;
+  padding: 13px 16px;
+  border-radius: 13px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-notif);
 }
 
 .host-tile {
-  width: 38px;
-  height: 38px;
-  border-radius: 10.5px;
-  background: var(--host-tile-bg);
-  border: 1px solid var(--host-tile-border);
-  color: var(--host-tile-fg);
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--tile-bg);
+  border: 1px solid var(--tile-border);
+  color: var(--tile-fg);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
 
-.notif-content { min-width: 0; flex: 1; }
+.notif-content {
+  min-width: 0;
+  flex: 1;
+}
+
+.notif-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
 
 .notif-title {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.3;
-  letter-spacing: -0.015em;
-  color: var(--notif-title);
+  letter-spacing: -0.012em;
+  color: var(--ink);
   white-space: nowrap;
+}
+
+.notif-time {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .notif-body {
   margin-top: 3px;
-  font-size: 13.5px;
+  font-size: 12.5px;
+  font-weight: 400;
   line-height: 1.4;
-  letter-spacing: -0.006em;
-  color: var(--notif-body);
+  color: var(--ink-secondary);
   white-space: nowrap;
 }
 
+/* Settings card matching client.js structure (4 rows + divider + test button) */
 .settings-card {
-  position: absolute;
-  right: 80px;
-  top: 282px;
-  width: 568px;
-  padding: 22px 24px 18px;
-  border-radius: 24px;
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  box-shadow: var(--card-shadow);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
-  backdrop-filter: blur(24px) saturate(140%);
-  z-index: 2;
-  font-family: var(--font-text);
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  padding: 4px 20px 14px;
 }
-
-.settings-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--card-divider);
-}
-
-.plugin-icon-slot {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.settings-header-title {
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.25;
-  letter-spacing: -0.015em;
-  color: var(--text-primary);
-}
-
-.settings-header-sub {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  line-height: 1.3;
-  color: var(--text-muted);
-  margin-top: 2px;
-}
-
-.settings-list { padding: 4px 0 2px; }
 
 .setting-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 12px 0;
+  padding: 11.5px 0;
 }
 
-.setting-row + .setting-row { border-top: 1px solid var(--card-divider); }
+.setting-row + .setting-row {
+  border-top: 1px solid var(--divider);
+}
+
+.setting-text {
+  min-width: 0;
+  flex: 1;
+}
 
 .setting-title {
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.35;
-  letter-spacing: -0.008em;
-  color: var(--text-primary);
+  color: var(--ink);
   white-space: nowrap;
+}
+
+.setting-hint {
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.stage[data-lang="en"] .setting-hint {
+  font-size: 10.5px;
 }
 
 .toggle {
   position: relative;
-  width: 40px;
-  height: 23px;
-  border-radius: 999px;
+  width: 36px;
+  height: 20px;
+  border-radius: 10px;
   background: var(--toggle-off);
   flex-shrink: 0;
 }
@@ -467,31 +493,33 @@ html, body {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 19px;
-  height: 19px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background: #ffffff;
-  box-shadow: 0 1px 2.5px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
 }
 
-.toggle.on { background: var(--toggle-on); }
+.toggle.on {
+  background: var(--accent);
+}
 
 .toggle.on::after {
   left: auto;
   right: 2px;
 }
 
-.num-pill {
-  min-width: 68px;
-  height: 28px;
-  padding: 0 11px;
-  border-radius: 8px;
+.num-input {
+  width: 68px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
   background: var(--input-bg);
   border: 1px solid var(--input-border);
-  color: var(--text-primary);
+  color: var(--ink);
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   display: inline-flex;
   align-items: center;
@@ -502,19 +530,20 @@ html, body {
 .settings-footer {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--card-divider);
+  gap: 12px;
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--divider);
 }
 
-.btn-capsule {
-  height: 30px;
-  padding: 0 14px;
-  border-radius: 999px;
+.btn-test {
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 6px;
   background: var(--btn-bg);
   border: 1px solid var(--btn-border);
-  box-shadow: var(--btn-shadow);
   color: var(--btn-text);
+  font-family: var(--font-sans);
   font-size: 12.5px;
   font-weight: 500;
   display: inline-flex;
@@ -524,16 +553,20 @@ html, body {
 }
 
 .test-status {
-  font-size: 12.5px;
-  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--success);
   white-space: nowrap;
 }
 `
 
 const DETAIL_STYLE = `
 :root {
-  --detail-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif;
-  --detail-mono: "SF Mono", ui-monospace, Menlo, monospace;
+  --font-sans: "Inter Variable", "Source Han Sans SC VF", sans-serif;
+  --font-mono: "JetBrainsMono Nerd Font Mono", "Source Han Sans SC VF", monospace;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -543,90 +576,67 @@ html, body {
   height: 300px;
   overflow: hidden;
   background: transparent;
-  font-family: var(--detail-sans);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
 
 .detail-stage {
-  position: relative;
   width: 640px;
   height: 300px;
-  overflow: hidden;
-  border-radius: 16px;
-  background:
-    radial-gradient(420px 260px at 86% 0%, rgba(77, 107, 254, 0.07), transparent 72%),
-    linear-gradient(180deg, #f8f9fc 0%, #f1f3f8 100%);
-  box-shadow: inset 0 0 0 1px rgba(22, 30, 48, 0.045);
+  padding: 16px;
+  border-radius: 12px;
+  background: #eff1f5;
+  box-shadow: inset 0 0 0 1px #d9dde5;
+  display: grid;
+  grid-template-columns: 294px 1fr;
+  gap: 16px;
   user-select: none;
 }
 
-.detail-header {
-  position: absolute;
-  left: 32px;
-  top: 32px;
-  right: 32px;
-}
-
-.detail-title {
-  font-family: var(--detail-sans);
-  font-size: 26px;
-  font-weight: 600;
-  line-height: 32px;
-  letter-spacing: -0.035em;
-  color: #171a21;
-  white-space: nowrap;
-}
-
-.detail[data-lang="en"] .detail-title {
-  font-size: 25px;
-  letter-spacing: -0.035em;
-}
-
-.detail-subtitle {
-  margin-top: 4px;
-  font-size: 12.5px;
-  line-height: 17px;
-  letter-spacing: -0.005em;
-  color: #5b6373;
-  white-space: nowrap;
-}
-
-.detail-body {
-  position: absolute;
-  left: 32px;
-  right: 32px;
-  top: 92px;
-  bottom: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
+/* LEFT: Clean four-option Settings panel matching client.js verbatim */
 .settings-panel {
-  flex: none;
-  width: 286px;
-  padding: 8px 12px;
-  border-radius: 15px;
+  height: 268px;
+  padding: 12px 14px 11px;
+  border-radius: 10px;
   background: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.07);
-  box-shadow:
-    0 22px 40px -28px rgba(20, 32, 64, 0.30),
-    0 2px 6px -2px rgba(15, 23, 42, 0.05);
+  border: 1px solid #d5dae2;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 4px 10px -6px rgba(16, 24, 40, 0.08);
   display: flex;
   flex-direction: column;
 }
 
-.settings-heading {
-  font-size: 10.5px;
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid #e9ecf1;
+}
+
+.panel-title {
+  font-size: 12px;
   font-weight: 600;
-  line-height: 12px;
-  letter-spacing: 0.005em;
-  color: #727b8c;
-  margin-bottom: 2px;
+  letter-spacing: -0.01em;
+  color: #12151b;
   white-space: nowrap;
+}
+
+.panel-pkg {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 400;
+  color: #5a6474;
+  white-space: nowrap;
+}
+
+.panel-rows {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .setting-row {
@@ -634,19 +644,19 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 26px;
+  height: 41px;
 }
 
-.setting-row + .setting-row { border-top: 1px solid rgba(15, 23, 42, 0.045); }
+.setting-row + .setting-row {
+  border-top: 1px solid #e9ecf1;
+}
 
 .setting-label {
-  flex: 1 1 auto;
-  min-width: 0;
   font-size: 11.5px;
-  line-height: 15px;
   font-weight: 500;
-  letter-spacing: -0.005em;
-  color: #2c3240;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: #181c24;
   white-space: nowrap;
 }
 
@@ -655,9 +665,8 @@ html, body {
   flex: none;
   width: 32px;
   height: 18px;
-  border-radius: 999px;
-  background: #d9dee8;
-  box-shadow: inset 0 1px 1px rgba(15, 23, 42, 0.06);
+  border-radius: 9px;
+  background: #c8ced8;
 }
 
 .detail-toggle::after {
@@ -669,12 +678,11 @@ html, body {
   height: 14px;
   border-radius: 50%;
   background: #ffffff;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.22);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.22);
 }
 
 .detail-toggle.on {
   background: #4d6bfe;
-  box-shadow: inset 0 0 0 1px rgba(45, 72, 200, 0.18);
 }
 
 .detail-toggle.on::after {
@@ -684,40 +692,38 @@ html, body {
 
 .detail-input {
   flex: none;
-  width: 50px;
-  height: 24px;
+  width: 52px;
+  height: 23px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: #f9fafb;
+  border: 1px solid #ccd2dc;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #161a22;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 7px;
-  background: #fbfcfe;
-  box-shadow:
-    0 0 0 1px #e2e6ef,
-    inset 0 1px 1px rgba(15, 23, 42, 0.03);
-  font-family: var(--detail-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 11px;
-  font-weight: 500;
-  color: #2b3241;
 }
 
 .panel-footer {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 3px;
-  padding-top: 6px;
-  border-top: 1px solid rgba(15, 23, 42, 0.06);
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #e9ecf1;
 }
 
-.btn-capsule {
-  height: 22px;
-  padding: 0 10px;
-  border-radius: 999px;
+.btn-test {
+  height: 25px;
+  padding: 0 9px;
+  border-radius: 6px;
   background: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.11);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  color: #1b1d22;
+  border: 1px solid #c8cfd9;
+  color: #161a22;
   font-size: 10.5px;
   font-weight: 500;
   display: inline-flex;
@@ -727,110 +733,194 @@ html, body {
 }
 
 .test-status {
-  font-size: 10.5px;
-  color: #6e7686;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 500;
+  color: #166534;
   white-space: nowrap;
 }
 
-.flow-arrow {
-  flex: none;
+/* RIGHT: Two notification banners directly on the neutral canvas (no fake chrome) */
+.notif-col {
+  height: 268px;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  padding: 2px 0 2px;
+  min-width: 0;
+}
+
+.notif-stack {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   justify-content: center;
-  color: #98a1b3;
+  gap: 18px;
+}
+
+.notif-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.notif-trigger {
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #535d6e;
+  padding-left: 2px;
+  white-space: nowrap;
 }
 
 .notification-card {
-  flex: none;
-  width: 252px;
-  min-height: 86px;
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 14px;
-  border-radius: 17px;
-  background: rgba(255, 255, 255, 0.86);
-  border: 1px solid rgba(15, 23, 42, 0.07);
-  box-shadow:
-    0 20px 38px -26px rgba(20, 32, 64, 0.30),
-    0 3px 10px -5px rgba(15, 23, 42, 0.06);
+  gap: 10px;
+  padding: 13px 13px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #d5dae2;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 6px 14px -8px rgba(16, 24, 40, 0.11);
 }
 
 .host-tile {
   flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #3b4454;
-  background: linear-gradient(180deg, #ffffff 0%, #edf1f8 100%);
-  border: 1px solid rgba(15, 23, 42, 0.07);
+  color: #262c36;
+  background: #f1f3f6;
+  border: 1px solid #dde1e8;
 }
 
-.notification-content { min-width: 0; flex: 1; }
+.notification-content {
+  min-width: 0;
+  flex: 1;
+}
+
+.notification-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
 
 .notification-title {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
-  line-height: 16px;
-  letter-spacing: -0.01em;
-  color: #1b202c;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  color: #12151b;
   white-space: nowrap;
 }
 
+.notification-time {
+  font-size: 10px;
+  font-weight: 400;
+  color: #646e7f;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .notification-body {
-  margin-top: 3px;
+  margin-top: 2px;
   font-size: 11px;
-  line-height: 15px;
-  color: #4f5766;
+  font-weight: 400;
+  line-height: 1.4;
+  color: #434b59;
+  white-space: nowrap;
+}
+
+.detail-caption {
+  padding-top: 10px;
+  border-top: 1px solid #d9dde5;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #535d6e;
+  text-align: center;
   white-space: nowrap;
 }
 `
 
-function html(lang, theme) {
-  const copy = COPY[lang]
+function coverHtml(lang, theme) {
+  const copy = COVER_COPY[lang]
   const notifications = copy.notifications
-    .map(([title, body]) => [
-      '<article class="notif-card">',
-      '  <div class="host-tile" aria-hidden="true">' + HOST_GLYPH + '</div>',
-      '  <div class="notif-content">',
-      '    <div class="notif-title">' + title + '</div>',
-      '    <div class="notif-body">' + body + '</div>',
-      '  </div>',
-      '</article>',
+    .map(([trigger, title, time, body]) => [
+      '<div class="notif-item">',
+      '  <div class="notif-trigger">' + trigger + '</div>',
+      '  <article class="notif-card">',
+      '    <div class="host-tile" aria-hidden="true">' + HOST_GLYPH + '</div>',
+      '    <div class="notif-content">',
+      '      <div class="notif-top"><div class="notif-title">' + title + '</div><span class="notif-time">' + time + '</span></div>',
+      '      <div class="notif-body">' + body + '</div>',
+      '    </div>',
+      '  </article>',
+      '</div>',
     ].join(NL))
     .join(NL)
+
   const rows = copy.rows
-    .map(([title, control, value]) => {
+    .map(([title, hint, control, value]) => {
       const controlHtml = control === 'value'
-        ? '<div class="num-pill">' + value + '</div>'
+        ? '<div class="num-input">' + value + '</div>'
         : '<div class="toggle' + (value === true ? ' on' : '') + '" aria-hidden="true"></div>'
-      return '<div class="setting-row"><div class="setting-title">' + title + '</div>' + controlHtml + '</div>'
+      return [
+        '<div class="setting-row">',
+        '  <div class="setting-text">',
+        '    <div class="setting-title">' + title + '</div>',
+        '    <div class="setting-hint">' + hint + '</div>',
+        '  </div>',
+        '  ' + controlHtml,
+        '</div>',
+      ].join(NL)
     })
     .join(NL)
 
   return [
     '<!doctype html>',
     '<html lang="' + copy.htmlLang + '">',
-    '<head><meta charset="utf-8"><style>' + STYLE + '</style></head>',
+    '<head><meta charset="utf-8"><style>' + COVER_STYLE + '</style></head>',
     '<body>',
     '<main class="stage" data-theme="' + theme + '" data-lang="' + lang + '">',
-    '  <div class="stage-bg"></div>',
-    '  <section class="brand-col">',
-    '    <div class="brand-top">' + iconAt(36) + '<div class="brand-meta"><span class="brand-name">' + copy.package + '</span><span class="brand-eyebrow">' + copy.eyebrow + '</span></div></div>',
-    '    <h1 class="brand-headline">' + copy.headline + '</h1>',
-    '    <p class="brand-subhead">' + copy.subhead + '</p>',
-    '  </section>',
-    '  <section class="notif-stack" aria-label="macOS native notifications">' + notifications + '</section>',
-    '  <section class="settings-card" aria-label="Inline plugin settings">',
-    '    <div class="settings-header">',
-    '      <div class="plugin-icon-slot" aria-hidden="true">' + iconAt(22) + '</div>',
-    '      <div><div class="settings-header-title">' + copy.cardTitle + '</div><div class="settings-header-sub">' + copy.package + '</div></div>',
+    '  <div class="col-rule" aria-hidden="true"></div>',
+    '  <section class="intro-col">',
+    '    <div class="brand-row">',
+    '      <div class="brand-icon" aria-hidden="true">' + iconAt(26) + '</div>',
+    '      <div class="brand-meta">',
+    '        <span class="brand-name">' + copy.pkg + '</span>',
+    '        <span class="brand-eyebrow">' + copy.eyebrow + '</span>',
+    '      </div>',
     '    </div>',
-    '    <div class="settings-list">' + rows + '</div>',
-    '    <div class="settings-footer"><div class="btn-capsule">' + copy.testButton + '</div><div class="test-status">' + copy.testStatus + '</div></div>',
+    '    <h1 class="headline">' + copy.headline + '</h1>',
+    '    <p class="subhead">' + copy.subhead + '</p>',
+    '  </section>',
+    '  <section class="artifacts-col">',
+    '    <div class="artifact-group">',
+    '      <div class="section-bar">',
+    '        <span class="section-title">' + copy.notifSectionLabel + '</span>',
+    '        <span class="section-meta">' + copy.notifRule + '</span>',
+    '      </div>',
+    '      <div class="notif-list">' + notifications + '</div>',
+    '    </div>',
+    '    <div class="artifact-group">',
+    '      <div class="section-bar">',
+    '        <span class="section-title">' + copy.settingsSectionLabel + '</span>',
+    '        <span class="section-meta mono">' + copy.settingsCount + '</span>',
+    '      </div>',
+    '      <div class="settings-card">',
+    '        ' + rows.replaceAll(NL, NL + '        '),
+    '        <div class="settings-footer">',
+    '          <div class="btn-test">' + copy.testButton + '</div>',
+    '          <div class="test-status">' + CHECK_GLYPH + '<span>' + copy.testStatus + '</span></div>',
+    '        </div>',
+    '      </div>',
+    '    </div>',
     '  </section>',
     '</main>',
     '</body>',
@@ -849,36 +939,46 @@ function detailHtml(lang) {
     })
     .join(NL)
 
+  const notifications = copy.notifications
+    .map(([trigger, title, time, body]) => [
+      '<div class="notif-item">',
+      '  <div class="notif-trigger">' + trigger + '</div>',
+      '  <article class="notification-card">',
+      '    <div class="host-tile" aria-hidden="true">' + HOST_GLYPH_SM + '</div>',
+      '    <div class="notification-content">',
+      '      <div class="notification-top"><div class="notification-title">' + title + '</div><span class="notification-time">' + time + '</span></div>',
+      '      <div class="notification-body">' + body + '</div>',
+      '    </div>',
+      '  </article>',
+      '</div>',
+    ].join(NL))
+    .join(NL)
+
   return [
     '<!doctype html>',
     '<html lang="' + copy.htmlLang + '">',
     '<head><meta charset="utf-8"><style>' + DETAIL_STYLE + '</style></head>',
     '<body>',
-    '<main class="detail" data-lang="' + lang + '">',
-    '  <div class="detail-stage">',
-    '    <header class="detail-header">',
-    '      <h1 class="detail-title">' + copy.title + '</h1>',
-    '      <p class="detail-subtitle">' + copy.subtitle + '</p>',
-    '    </header>',
-    '    <section class="detail-body">',
-    '      <section class="settings-panel" aria-label="' + copy.settingsLabel + '">',
-    '        <div class="settings-heading">' + copy.settingsLabel + '</div>',
-    '        ' + rows.replaceAll(NL, NL + '        '),
-    '        <div class="panel-footer">',
-    '          <div class="btn-capsule">' + copy.testButton + '</div>',
-    '          <span class="test-status">' + copy.testStatus + '</span>',
-    '        </div>',
-    '      </section>',
-    '      <div class="flow-arrow" aria-hidden="true">' + DETAIL_ARROW + '</div>',
-    '      <article class="notification-card" aria-label="macOS notification">',
-    '        <div class="host-tile" aria-hidden="true">' + HOST_GLYPH + '</div>',
-    '        <div class="notification-content">',
-    '          <div class="notification-title">' + copy.notificationTitle + '</div>',
-    '          <div class="notification-body">' + copy.notificationBody + '</div>',
-    '        </div>',
-    '      </article>',
-    '    </section>',
-    '  </div>',
+    '<main class="detail-stage" data-lang="' + lang + '">',
+    '  <section class="settings-panel" aria-label="' + copy.settingsHeader + '">',
+    '    <div class="panel-head">',
+    '      <span class="panel-title">' + copy.settingsHeader + '</span>',
+    '      <span class="panel-pkg">' + copy.settingsPkg + '</span>',
+    '    </div>',
+    '    <div class="panel-rows">',
+    '      ' + rows.replaceAll(NL, NL + '      '),
+    '    </div>',
+    '    <div class="panel-footer">',
+    '      <div class="btn-test">' + copy.testButton + '</div>',
+    '      <span class="test-status">' + CHECK_GLYPH_SM + '<span>' + copy.testStatus + '</span></span>',
+    '    </div>',
+    '  </section>',
+    '  <section class="notif-col" aria-label="macOS notifications">',
+    '    <div class="notif-stack">',
+    '      ' + notifications.replaceAll(NL, NL + '      '),
+    '    </div>',
+    '    <div class="detail-caption">' + copy.footerHint + '</div>',
+    '  </section>',
     '</main>',
     '</body>',
     '</html>',
@@ -890,7 +990,7 @@ function detailSvg(webpPath) {
   const base64 = fs.readFileSync(webpPath).toString('base64')
   return [
     '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300">',
-    '  <rect width="640" height="300" rx="16" fill="#f3f4f8"/>',
+    '  <rect width="640" height="300" rx="12" fill="#eff1f5"/>',
     '  <image width="640" height="300" href="data:image/webp;base64,' + base64 + '"/>',
     '</svg>',
     '',
@@ -920,9 +1020,9 @@ try {
       const htmlPath = path.join(tempDir, lang + '-' + theme + '.html')
       const pngPath = path.join(tempDir, lang + '-' + theme + '.png')
       const outPath = path.join(assets, 'cover-' + lang + '-' + theme + '.webp')
-      fs.writeFileSync(htmlPath, html(lang, theme))
+      fs.writeFileSync(htmlPath, coverHtml(lang, theme))
       shoot(htmlPath, pngPath, WIDTH, HEIGHT, false)
-      execFileSync('cwebp', ['-quiet', '-q', '92', '-m', '6', '-sharp_yuv', pngPath, '-o', outPath])
+      execFileSync(CWEBP, ['-quiet', '-q', '92', '-m', '6', '-sharp_yuv', pngPath, '-o', outPath])
       process.stdout.write(path.relative(ROOT, outPath) + NL)
     }
   }
@@ -934,9 +1034,7 @@ try {
     const outPath = path.join(ROOT, 'docs', lang === 'zh' ? 'preview.zh.svg' : 'preview.svg')
     fs.writeFileSync(htmlPath, detailHtml(lang))
     shoot(htmlPath, pngPath, DETAIL_WIDTH, DETAIL_HEIGHT, true)
-    execFileSync('cwebp', [
-      '-quiet', '-q', '92', '-m', '6', '-sharp_yuv', pngPath, '-o', webpPath,
-    ])
+    execFileSync(CWEBP, ['-quiet', '-q', '92', '-m', '6', '-sharp_yuv', pngPath, '-o', webpPath])
     fs.writeFileSync(outPath, detailSvg(webpPath))
     process.stdout.write(path.relative(ROOT, outPath) + NL)
   }

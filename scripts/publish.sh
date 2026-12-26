@@ -1,21 +1,18 @@
 #!/usr/bin/env bash
-# Publish dsh-cue to npm, driving npm's web authorization without waiting for a human report.
+# Publish dsh-cue to npm using web 2FA authorization.
 #
-# The account uses auth-and-writes 2FA, so a plain `npm publish` always answers EOTP.
-# npm masks the authorization id in its normal output (`https://www.npmjs.com/auth/cli/***`)
-# and exits immediately, so the only usable address comes from `--json`'s `authUrl`.
+# Plain `npm publish` exits with EOTP and masks the auth URL; `--json` exposes
+# the real `authUrl`. This script opens it in Chrome and retries until publish
+# completes, so you only need to approve in the browser.
 #
-# Flow: publish once with --json, open that authUrl in Chrome, then keep retrying the publish
-# until one succeeds. The operator only has to confirm in the browser; nothing else is asked
-# of them, and no "tell me when you are done" round trip is needed.
-#
-# Override the budget with DSH_CUE_PUBLISH_TRIES (default 40) and DSH_CUE_PUBLISH_DELAY
-# (default 6 seconds), which is roughly four minutes.
+# Env overrides: DSH_CUE_PUBLISH_TRIES (default 40), DSH_CUE_PUBLISH_DELAY (default 6s).
 
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
 log=/tmp/dsh-cue-npm-publish.json
+# The log can hold the web-authorization URL, so it never outlives the script.
+trap 'rm -f "$log"' EXIT
 tries=${DSH_CUE_PUBLISH_TRIES:-40}
 delay=${DSH_CUE_PUBLISH_DELAY:-6}
 

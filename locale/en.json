@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Native notifications",
-    "description": "Native macOS notifications when a turn finishes, fails, or waits for input; four inline options, no extra UI (macOS only).",
+    "description": "Native macOS notifications when a turn finishes, fails, or waits for input; four settings on the detail page, no extra UI (macOS only).",
     "detail": "docs/DETAIL.md"
   }
 }

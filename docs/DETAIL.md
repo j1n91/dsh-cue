@@ -1,1 +1,1 @@
-![Four inline options beside a macOS native notification](preview.svg)
+![Detail-page settings beside two macOS native notification examples](preview.svg)

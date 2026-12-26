@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "原生通知",
-    "description": "回合结束、出错或等待确认、回答、评审时发出 macOS 原生通知；四项配置在行内，不新增界面（仅 macOS 实测）。",
+    "description": "回合结束、出错或等待确认、回答、评审时发 macOS 原生通知；四项设置在详情页，不新增界面，仅 macOS 实测。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

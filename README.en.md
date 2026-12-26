@@ -5,89 +5,80 @@
 [![Node.js](https://img.shields.io/badge/node-22%20%7C%2024-5f7a8c?style=flat-square)](https://nodejs.org/)
 [![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-7b8794?style=flat-square)](https://github.com/j1n91/dsh-cue/blob/main/LICENSE)
 
-Native macOS notifications for DeepSeek Harness. It posts a system notification when a session finishes, fails, or waits on an approval, a question, or a plan review, and clicking it brings that session back. It adds no page of its own.
+Native macOS notifications for DeepSeek Harness Desktop. It sends one system notification when a turn finishes, fails, or waits for an approval, answer, or plan review; clicking it opens that session. No extra UI.
 
-**Requires DeepSeek Harness `0.3.0-rc.1` or newer, with no upper bound** — 0.4 and later releases work the same way. Tested on macOS only.
+Requires **DeepSeek Harness Desktop `0.4.0` or later** (including pre-releases from `0.4.0-alpha.1`; `0.3.x` is not supported). Tested on macOS only; Windows and Linux are installable but untested.
 
 [简体中文](https://github.com/j1n91/dsh-cue/blob/main/README.md) · [Changelog](https://github.com/j1n91/dsh-cue/blob/main/CHANGELOG.md) · [Architecture](https://github.com/j1n91/dsh-cue/blob/main/docs/architecture.en.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/j1n91/dsh-cue/main/assets/cover-en-dark.webp">
-  <img alt="dsh-cue: native macOS notifications for session outcomes" src="https://raw.githubusercontent.com/j1n91/dsh-cue/main/assets/cover-en-light.webp" width="1280">
+  <img alt="dsh-cue: macOS native notification examples and four-option Settings panel" src="https://raw.githubusercontent.com/j1n91/dsh-cue/main/assets/cover-en-light.webp" width="1280">
 </picture>
 
 > An independent community plugin, not affiliated with or endorsed by DeepSeek or DeepSeek Harness.
 
+## Install
+
+In Desktop, open **Plugins → Add plugin → Install a third-party plugin** and install `dsh-cue`.
+
+You can also install, update, or remove it with the `dsh` CLI:
+
+```sh
+dsh plugin --profile desktop add dsh-cue                # install
+dsh plugin --profile desktop add github:j1n91/dsh-cue   # install from GitHub
+dsh plugin --profile desktop add link:$PWD              # link a local checkout
+dsh plugin --profile desktop add dsh-cue@latest         # update to latest
+dsh plugin --profile desktop remove dsh-cue             # uninstall (disable in Plugins first)
+```
+
 ## What it notifies
 
-| Session state | Title | Body |
+| Session state | Notification title | Notification body |
 | --- | --- | --- |
-| Turn completed | `<session> · Completed` | A plain-text excerpt of the last reply |
-| Output limit reached | `<session> · Output limit` | The same excerpt |
-| Run failed | `<session> · Failed` | The failure reason |
-| Waiting for approval | `<session> · Approval needed` | The tool name |
-| Waiting for an answer | `<session> · Answer needed` | The question header |
+| Turn completed | `<session> · Finished` | Plain-text excerpt of the last reply |
+| Output limit reached | `<session> · Output limit` | Same excerpt |
+| Run failed | `<session> · Failed` | Failure reason |
+| Waiting for approval | `<session> · Approval needed` | Tool name |
+| Waiting for an answer | `<session> · Answer needed` | Question header |
 | Plan awaiting review | `<session> · Plan review` | No body |
 
-`<session>` is the session title. Clicking a notification brings the window forward and opens that session.
-
-One notification per session at a time: a newer result replaces the older one, and a settled request or a return to that session withdraws it. Nothing accumulates in Notification Center.
+Clicking a notification brings the window forward and opens that session. Each session holds at most one notification: a newer result replaces the old one, and settling the request or returning to the session withdraws it.
 
 ## When it stays quiet
 
-- While the window has focus, by default; turn that off in settings.
-- Approvals and questions wait 1200 ms first; anything released or answered inside that window never appears.
-- Subagent sessions are skipped by default; switch them on separately.
-- Turns that ended before the page opened are not replayed, and nothing is posted after the app quits (a background or minimized window is fine).
+- While the window is focused (configurable in Settings).
+- Approvals and questions wait **1.2 seconds (1200 ms)** first; anything handled inside that window never appears.
+- Subagent sessions are silent by default (configurable in Settings).
+- Turns that ended before the page opened are not replayed.
 
 ## Settings
 
-Open **Plugins → Native notifications** and edit the four options under the **Settings** tab. Changes apply to the next decision.
+Open **Plugins → Native notifications → Settings**. Changes apply to subsequent notifications immediately:
 
 | Option | Default | Behaviour |
 | --- | --- | --- |
-| Stay silent while focused | On | Skip notifications while the window is in front |
-| Delay for approvals and questions (ms) | `1200` | Wait this long before notifying; requests settled or auto-released meanwhile never appear |
-| Notify subagent sessions too | Off | Applies to both turn results and pending interactions |
-| Attach a reply excerpt | On | Adds a cleaned plain-text excerpt of the last reply |
+| Stay quiet while focused | On | Skip notifications while the window is in front |
+| Approval and question delay (ms) | `1200` | Wait this long before notifying (`0–60000`) |
+| Notify for subagent sessions | Off | Applies to both turn outcomes and pending requests |
+| Include a reply excerpt | On | Attach a plain-text excerpt of the last reply |
 
-The same page carries two diagnostics:
+The same page provides two diagnostics:
 
-- **Send a test notification**: bypasses the Host projection, asks for system permission, and posts one notification, so a permission problem and a projection problem are easy to tell apart.
-- **Missing projection hint**: appears when a session finished but the list still carries no `dshCue` projection. That usually means the Host's projection contract changed.
-
-## Install
-
-The CLI commands below need a `dsh` executable on your PATH. In **Plugins**, choose **Add plugin → Install a third-party plugin**, or run:
-
-```sh
-dsh plugin --profile desktop add dsh-cue
-```
-
-Other sources:
-
-```sh
-dsh plugin --profile desktop add github:j1n91/dsh-cue   # from GitHub
-dsh plugin --profile desktop add link:$PWD              # from a local checkout
-```
-
-Update with `dsh plugin --profile desktop add dsh-cue@latest`. To remove it, switch the row off in **Plugins** first, then run `dsh plugin --profile desktop remove dsh-cue`.
+- **Send test notification**: posts one notification directly so you can tell a denied OS permission from a DSH version mismatch.
+- **Compatibility hint**: appears automatically if a DSH upgrade changes the session-state interface and turn-end signals stop arriving.
 
 ## Permissions and data
 
-- macOS asks for notification permission the first time one is posted; a notification sent before that grant is silently dropped, so the very first one may not arrive. Check **System Settings → Notifications → DeepSeek Harness**.
-- Sound, banner style, Notification Center, and lock-screen previews belong to macOS; the plugin sets no sound.
-- With the reply excerpt on, that text reaches Notification Center and may appear on the lock screen or a shared screen. Turning it off hides the body only: the Host's local projection keeps the cleaned short excerpt, never the full reply, the reasoning, or tool arguments. The plugin sends no data to any external service.
-- The window has to stay open (background or minimized is fine); nothing is delivered after the app quits.
+- macOS prompts for notification permission on the first post; notifications sent before approval are dropped, so the first one may be missed. Check **System Settings → Notifications → DeepSeek Harness**.
+- The window must stay open (background or minimized is fine); nothing arrives after the app quits.
+- Sound, banners, and Notification Center styling belong to macOS; the plugin sets no sound.
+- With **Include a reply excerpt** enabled, the excerpt enters Notification Center and may show on the lock screen or a shared screen. Turning it off hides the body only: local state keeps only a short plain-text excerpt (never the full reply, reasoning, or tool arguments), and nothing is sent externally.
 
 ## Not included
 
-No notification history, badges, sounds, webhooks, or phone forwarding, and no in-plugin focus schedule. Lock-screen previews and screen-sharing behaviour belong to macOS Focus and notification settings.
-
-The manifest declares no platform restriction, so Windows and Linux can install it for a try, but only macOS has been tested.
+No notification history, badges, custom sounds, webhooks, phone forwarding, or built-in quiet hours. Use macOS Focus and notification settings to control lock-screen and screen-sharing visibility.
 
 ## License
 
-[MITNC-1.0](https://github.com/j1n91/dsh-cue/blob/main/LICENSE) (MIT + NO CLAUDE: a source-available license that excludes Anthropic and its affiliates; not OSI-approved).
-
-dsh-cue is an independent source-available community plugin with no affiliation, partnership, endorsement, or authorization from DeepSeek or DeepSeek Harness. Product names and trademarks are used only to describe compatibility and belong to their owners.
+[MITNC-1.0](https://github.com/j1n91/dsh-cue/blob/main/LICENSE) (MIT + NO CLAUDE: source-available, excludes Anthropic and its affiliates; not an OSI-approved license). Product names and trademarks belong to their respective owners and are used only to describe compatibility.

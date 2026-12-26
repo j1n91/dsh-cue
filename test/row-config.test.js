@@ -360,14 +360,14 @@ test('the row form surfaces a missing-projection hint and clears it when cues re
   const { harness, RowConfig } = createForm()
   const form = ready({})
   const before = render(RowConfig, { view: 'page', form })
-  assert.equal(textOf(before).some((line) => line.includes('No dshCue projection value')), false)
+  assert.equal(textOf(before).some((line) => line.includes('Could not read the session state')), false)
 
   harness.addRow('s1', 'Fix the build')
   harness.publishStatus([['s1', { running: true }]])
   harness.publishStatus([['s1', { running: false }]])
   harness.advance(500)
   const after = render(RowConfig, { view: 'page', form })
-  const note = textOf(after).find((line) => line.includes('No dshCue projection value'))
+  const note = textOf(after).find((line) => line.includes('Could not read the session state'))
   assert.equal(typeof note, 'string')
   const hint = findAll(after, (node) => node.type === 'p' && node.children?.includes(note))[0]
   assert.equal(hint.props.role, 'status')
@@ -376,6 +376,6 @@ test('the row form surfaces a missing-projection hint and clears it when cues re
   // Any cue observed on any Session row proves the projection path works again.
   harness.publishCue('s2', { turn: 1, kind: 'completed', closed: true, body: 'Working.', notify: true })
   const healed = render(RowConfig, { view: 'page', form })
-  assert.equal(textOf(healed).some((line) => line.includes('No dshCue projection value')), false)
+  assert.equal(textOf(healed).some((line) => line.includes('Could not read the session state')), false)
   harness.dispose()
 })
