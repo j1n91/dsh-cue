@@ -2,6 +2,17 @@
 
 记录 `dsh-cue` 的所有重要变更。格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.4.1] - 2026-12-26
+
+### 变更
+
+- 许可协议由 [MITNC-1.0](https://github.com/the-shop/mitnc/blob/v1.1/versions/MITNC-1.0/LICENSE) 升级至 [MIT + No Capture License (MITNC-1.1)](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE)：将排除规则从点名 Anthropic 改为基于行为的通用条款（限制合法研究或 VIP 封闭前沿模型的 AI 实体及其关联方，含 30 天公开纠正恢复条款）；已发布的 `0.3.0`–`0.4.0` 仍按 `MITNC-1.0` 提供，`0.2.1` 及更早版本仍按 MIT 提供。
+- 同步更新 `LICENSE`、中英文 README 徽章与说明及 `manifest` 校验测试。
+
+### 维护
+
+- 合并 `client.js` 中重复的 `listStyle` 与 `pageStyle` 定义（行为不变）。
+
 ## [0.4.0] - 2026-12-26
 
 ### 变更
@@ -150,6 +161,7 @@
 - 窗口聚焦时默认安静，授权与提问有 1.2 秒宽限，正文去除 Markdown 并在自然边界截断。
 - 提供四项实时设置（跟随界面语言），零构建、无额外运行时依赖。
 
+[0.4.1]: https://github.com/j1n91/dsh-cue/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/j1n91/dsh-cue/compare/v0.3.4...v0.4.0
 [0.3.4]: https://github.com/j1n91/dsh-cue/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/j1n91/dsh-cue/compare/v0.3.2...v0.3.3

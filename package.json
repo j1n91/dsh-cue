@@ -1,6 +1,6 @@
 {
   "name": "dsh-cue",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Native macOS notifications for DeepSeek Harness Desktop, with four settings and no extra UI.",
   "type": "module",
   "exports": {

@@ -8,7 +8,7 @@ Written for contributors and maintainers: measured facts, design decisions, and 
 
 ## Compatibility baseline and data flow
 
-- **Target**: `dsh-cue 0.4.0`, requiring DeepSeek Harness Desktop `>=0.4.0-alpha.1` (`0.3.x` is not supported).
+- **Target**: `dsh-cue 0.4.1`, requiring DeepSeek Harness Desktop `>=0.4.0-alpha.1` (`0.3.x` is not supported).
 - **Verification**: core behaviour was verified on macOS with `0.3.0-rc.1`; for `0.4.0`, `sessionProjections.register`, Session-list `projectionValues`, `uiSession:sessionStatus`, `plugins.bundle.config`, `configForms`, and `connection/reset` were re-checked against Desktop `0.4.0-alpha.2` sources.
 
 ```text

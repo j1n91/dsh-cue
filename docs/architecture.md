@@ -8,7 +8,7 @@
 
 ## 兼容基线与数据流
 
-- **适用版本**：`dsh-cue 0.4.0`，要求 DeepSeek Harness Desktop `>=0.4.0-alpha.1`（不支持 `0.3.x`）。
+- **适用版本**：`dsh-cue 0.4.1`，要求 DeepSeek Harness Desktop `>=0.4.0-alpha.1`（不支持 `0.3.x`）。
 - **验证口径**：核心行为在 macOS + `0.3.0-rc.1` 实机验证；`0.4.0` 已对照 Desktop `0.4.0-alpha.2` 源码复核 `sessionProjections.register`、会话列表 `projectionValues`、`uiSession:sessionStatus`、`plugins.bundle.config`、`configForms` 与 `connection/reset`。
 
 ```text
