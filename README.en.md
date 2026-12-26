@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/dsh-cue?style=flat-square&color=5b7b99)](https://www.npmjs.com/package/dsh-cue)
 [![CI](https://img.shields.io/github/actions/workflow/status/j1n91/dsh-cue/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/j1n91/dsh-cue/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/badge/node-22%20%7C%2024-5f7a8c?style=flat-square)](https://nodejs.org/)
-[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-7b8794?style=flat-square)](https://github.com/j1n91/dsh-cue/blob/main/LICENSE)
+[![License: MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-7b8794?style=flat-square)](https://github.com/j1n91/dsh-cue/blob/main/LICENSE)
 
 Native macOS notifications for DeepSeek Harness Desktop. It sends one system notification when a turn finishes, fails, or waits for an approval, answer, or plan review; clicking it opens that session. No extra UI.
 
@@ -81,4 +81,4 @@ No notification history, badges, custom sounds, webhooks, phone forwarding, or b
 
 ## License
 
-[MITNC-1.0](https://github.com/j1n91/dsh-cue/blob/main/LICENSE) (MIT + NO CLAUDE: source-available, excludes Anthropic and its affiliates; not an OSI-approved license). Product names and trademarks belong to their respective owners and are used only to describe compatibility.
+[MITNC-1.1](https://github.com/j1n91/dsh-cue/blob/main/LICENSE) (MIT + No Capture: source-available, excludes AI entities that restrict lawful research or VIP-gate frontier models and their affiliates; not an OSI-approved license). Product names and trademarks belong to their respective owners and are used only to describe compatibility.

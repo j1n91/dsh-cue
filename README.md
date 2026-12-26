@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/dsh-cue?style=flat-square&color=5b7b99)](https://www.npmjs.com/package/dsh-cue)
 [![CI](https://img.shields.io/github/actions/workflow/status/j1n91/dsh-cue/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/j1n91/dsh-cue/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/badge/node-22%20%7C%2024-5f7a8c?style=flat-square)](https://nodejs.org/)
-[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-7b8794?style=flat-square)](https://github.com/j1n91/dsh-cue/blob/main/LICENSE)
+[![License: MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-7b8794?style=flat-square)](https://github.com/j1n91/dsh-cue/blob/main/LICENSE)
 
 DeepSeek Harness Desktop 的 macOS 原生通知插件。回合结束、出错，或等你确认、回答、评审时发一条系统通知；点击直达对应会话，不新增界面。
 
@@ -81,4 +81,4 @@ dsh plugin --profile desktop remove dsh-cue             # 卸载（先在插件�
 
 ## 许可
 
-[MITNC-1.0](https://github.com/j1n91/dsh-cue/blob/main/LICENSE)（MIT + NO CLAUDE：源码可用，排除 Anthropic 及其关联方，非 OSI 开源许可）。文中产品名称与商标归各自权利人所有，仅用于说明兼容性。
+[MITNC-1.1](https://github.com/j1n91/dsh-cue/blob/main/LICENSE)（MIT + No Capture：源码可用，排除对公众限制合法研究或 VIP 封闭前沿模型的 AI 实体及其关联方，非 OSI 开源许可）。文中产品名称与商标归各自权利人所有，仅用于说明兼容性。

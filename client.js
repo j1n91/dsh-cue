@@ -158,7 +158,6 @@ window.__ModuleLoader__.load({
         () => locale.getLocale(),
       )
 
-      const listStyle = { display: 'grid', gap: '14px' }
       const pageStyle = { display: 'grid', gap: '14px' }
       const rowStyle = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '24px' }
       const textStyle = { minWidth: '0' }
@@ -365,7 +364,7 @@ window.__ModuleLoader__.load({
                 ? words.testPending
                 : testState === 'failed' ? words.testFailed : ''
 
-        const sections = [h('div', { key: 'rows', style: listStyle }, rows)]
+        const sections = [h('div', { key: 'rows', style: pageStyle }, rows)]
         if (projectionMissing) {
           sections.push(h('p', {
             key: 'projection-missing',

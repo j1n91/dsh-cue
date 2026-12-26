@@ -27,22 +27,25 @@ test('manifest is publishable', () => {
   assert.equal(manifest.keywords.length <= 10, true, 'keywords stay a short list, not a wall')
 })
 
-test('the license is the MITNC-1.0 text and both READMEs advertise it', () => {
+test('the license is the MITNC-1.1 text and both READMEs advertise it', () => {
   const license = read('LICENSE')
-  assert.match(license, /^MIT \+ NO CLAUDE License \(MITNC-1\.0\)\n/)
-  assert.match(license, /^SPDX-License-Identifier: LicenseRef-MITNC-1\.0$/m)
+  assert.match(license, /^MIT \+ No Capture License \(MITNC-1\.1\)\n/)
+  assert.match(license, /^SPDX-License-Identifier: LicenseRef-MITNC-1\.1$/m)
+  assert.match(license, /^Source-Available License \(Not OSI Open Source\)$/m)
   assert.match(license, /^Copyright \(c\) 2026 j1n91$/m)
-  assert.match(license, /^2\. NO CLAUDE EXCLUSION AND RESERVATION OF RIGHTS\.$/m)
-  assert.match(license, /^3\. DISCLAIMER\.$/m)
+  assert.match(license, /^1\. NOTICE, CMI, AND FLOW-DOWN\./m)
+  assert.match(license, /^2\. NO CAPTURE EXCLUSION AND RESERVATION OF RIGHTS\./m)
+  assert.match(license, /^3\. DISCLAIMER\./m)
   assert.equal(license.includes('The Shop'), false, 'the upstream placeholder is replaced')
   for (const doc of ['README.md', 'README.en.md']) {
     const text = read(doc)
     assert.match(
       text,
-      /\[!\[License: MITNC-1\.0\]\(https:\/\/img\.shields\.io\/badge\/license-MITNC--1\.0-7b8794\?style=flat-square\)\]\(https:\/\/github\.com\/j1n91\/dsh-cue\/blob\/main\/LICENSE\)/,
-      `${doc} carries the MITNC-1.0 badge`,
+      /\[!\[License: MITNC-1\.1\]\(https:\/\/img\.shields\.io\/badge\/license-MITNC--1\.1-7b8794\?style=flat-square\)\]\(https:\/\/github\.com\/j1n91\/dsh-cue\/blob\/main\/LICENSE\)/,
+      `${doc} carries the MITNC-1.1 badge`,
     )
     assert.equal(text.includes('badge/license-MIT-'), false, `${doc} no longer advertises MIT`)
+    assert.equal(text.includes('badge/license-MITNC--1.0-'), false, `${doc} no longer advertises MITNC-1.0`)
   }
 })
 
